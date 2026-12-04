@@ -106,6 +106,7 @@ void main() {
     float pz = 1.14;
     vec2 puv = vec2(0.5 + w.x / (aspect * pz) + uPan * 0.6, uPlateH + (dy + uHill * 9.0) / pz);
     vec3 col = plate(puv);
+    if (uSceneSize.x < 8.0) col = mix(uHaze, vec3(0.5, 0.72, 1.0), smoothstep(-0.15, 0.5, dy));   // Platte fehlt: Himmelsverlauf
     // Wolkenboden tief unter der Bahn: Schleier ziehen mit der Strecke vorbei (Tempogefühl neben der Bahn)
     if (dy < -0.01) {
         float z2 = 5.0 / -dy;
