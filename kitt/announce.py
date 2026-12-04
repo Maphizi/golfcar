@@ -186,16 +186,10 @@ def play(group: str, target: str = "", theme: str | None = None) -> bool:
         vol *= voice_volume()
     except Exception:
         pass
-    if shutil.which("pw-play"):
-        vol_props = ["-P", f"media.volume={vol}"]
-        cmd = ["pw-play"] + vol_props + (["--target", target] if target else []) + [str(path)]
-    elif shutil.which("aplay"):
-        cmd = ["aplay", "-q", str(path)]
-    else:
-        return False
-    try:
-        _current = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
+    try:                                     # Lautstärke steckt in den Samples (kitt/wavplay.py), nicht im Abspielprogramm
+        from kitt import wavplay
+        _current = wavplay.popen(path, vol, target)
+        return _current is not None or vol <= 0.005
     except OSError as exc:
         log.warning("Ansage: %s", exc)
         return False

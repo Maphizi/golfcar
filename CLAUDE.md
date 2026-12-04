@@ -50,6 +50,14 @@ ein USB-Mikrofon, wenn vorhanden. Diagnose: `scripts/hal_audio_check.sh`, A2DP-S
 
 ### Drehknöpfe
 - Lautstärke (Knopf 1, KEY_VOLUMEUP/DOWN): `launcher/music_knob.py`, mpv-Socket oder ohne mpv der ganze Ausgang (wpctl).
+  Druck auf den Knopf = Wechsel Musik <-> Stimme (Marc, 04.12.): `MusicKnob.toggle()` über `[music].toggle_keys` (Standard
+  `KEY_MUTE`; bei KEY_MUTE hebt `_unmute` die Stummschaltung des Desktops gleich wieder auf) oder keymap-Aktion `knob_toggle`
+  (BTN-Code, 274 vorbelegt, geraten; unbekannte Tasten des Geräts stehen einmal im Log "Musikknopf: Taste ... ohne Funktion").
+  Im Stimmen-Modus schreibt `nudge_voice` `logs/voice_volume.txt` (`voice_step` 10, 0..`voice_max_percent` 200, von
+  `piper_tts.voice_volume()` je Satz gelesen, auch von den Ansagen). `on_change` -> `Launcher._knob_changed`: Text nach
+  `logs/knob_banner.txt` + Taste F18 (`dpad.inject_knob`, `launcher/knob_banner.py`), Engine und HAL zeigen ihn 2,5 s wie
+  "AUTOPILOT AN" ("REGLER: STIMME 60 %", "MUSIK 70 %"); bei der Stimme 0,7 s nach dem letzten Raster eine Hörprobe
+  (`_voice_sample`: Ansage-Gruppe `knob`, sonst `home`). `voice_timeout` > 0 = nach so vielen s ohne Drehen wieder Musik.
 - LED-Helligkeit (Knopf 2, KEY_NEXTSONG/PREVIOUSSONG): `launcher/led_knob.py` -> `logs/led_brightness.txt` (Faktor 0..1.4,
   `[led_knob]` step/start/min/max); `wled.knob_factor()` (mtime-Cache) geht in `wled.dim()` ein (HTTP-Profile) und
   `LedStream` führt `bri` alle 0,5 s nach (`bri_prof` x min(1, dim x Faktor)). keymap `led_up`/`led_down`.
@@ -833,6 +841,11 @@ Launcher: `switch()` gibt den effektiven Modus zurück, `announce(eff)`; Taxista
 Je hörbare Gruppe 6-8 Sätze; `_pick()` meidet die zuletzt gespielten (gut die Hälfte der Auswahl, `logs/announce_recent.json`,
 Schlüssel `<thema|standard>:<gruppe>`). Build rendert Standardsätze nicht in der Themenstimme, wenn das Thema den Modus ersetzt
 (`_replaced_modes()` aus themes.toml). Lautstärke aller Sprecher: `[volume].voice_gain` 0.35 in settings.toml.
+Abspielen über `kitt/wavplay.py` (`popen(path, vol, target)`, auch `launcher/sfx.py`): die Lautstärke wird in eine Kopie der
+WAV-Datei gerechnet (`/dev/shm/kitt-wav-<uid>/`, nach 2 min gelöscht). Bis 04.12. ging sie als `pw-play -P media.volume=...`
+an das Abspielprogramm, das die Eigenschaft nicht kennt: alle Ansagen und Klänge liefen voll, `voice_gain`, `announce.toml`
+`volume` und der Knopf wirkten nur auf die live gesprochenen Sätze (HAL, KITT, BIBO). `announce.toml` `volume` steht seitdem
+auf 1.0 (Ansagen so laut wie HAL: `voice_gain` x Knopf).
 `[themes.spacetaxi]` hat nur `tts` = die HAL-3000-Werte aus `kitt/hal/app.py` `prepare_cfg` (pitch 1.0, length 1.15, robot 35 Hz,
 mix 0.25, ohne Bits, Kamm 3 ms): das Space-Programm sagt die Standardsätze mit HALs Stimme an; fehlen die Dateien noch, spielt
 `play()` die Standardstimme. KITT (Taste 10) und BIBO behalten ihre eigene Stimme (`kitt.toml` `[tts]`).

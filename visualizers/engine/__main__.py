@@ -131,10 +131,16 @@ def main() -> int:
             log.exception("LED-Stream nicht gestartet")
     banner = ""                                # Autopilot-Schalter (F16 AN / F17 AUS vom Launcher): kurze Anzeige
     banner_t0 = -1e9
+    banner_col = (120, 255, 200)
     try:
         key_on, key_off = pygame.key.key_code("F16"), pygame.key.key_code("F17")
     except Exception:
         key_on, key_off = -1, -1
+    try:
+        from launcher import knob_banner       # Lautstärkeknopf (F18): "REGLER: STIMME 60 %" / "MUSIK 70 %"
+        key_knob = pygame.key.key_code(knob_banner.KEY_NAME)
+    except Exception:
+        knob_banner, key_knob = None, -2
     rc = 0
     try:
         while True:
@@ -145,6 +151,14 @@ def main() -> int:
                     raise KeyboardInterrupt
                 if ev.type == pygame.KEYDOWN and ev.key in (key_on, key_off):
                     banner, banner_t0 = ("AUTOPILOT AN" if ev.key == key_on else "AUTOPILOT AUS"), time.monotonic()
+                    banner_col = (120, 255, 200) if ev.key == key_on else (255, 120, 90)
+                    continue
+                if ev.type == pygame.KEYDOWN and ev.key == key_knob and knob_banner is not None:
+                    text, col = knob_banner.read()
+                    if text:
+                        banner, banner_t0, banner_col = text, time.monotonic(), col
+                    continue
+                if ev.type == pygame.KEYUP and ev.key in (key_on, key_off, key_knob):
                     continue
                 if ctrl:
                     ctrl.handle_event(ev)
@@ -181,7 +195,7 @@ def main() -> int:
             if now - banner_t0 < 2.5:
                 a = min(1.0, (2.5 - (now - banner_t0)) / 0.6)
                 ov = overlay(0.06)
-                ov.set_text(banner, (120, 255, 200) if banner.endswith("AN") else (255, 120, 90))
+                ov.set_text(banner, banner_col)
                 ov.draw(w, h, w * 0.5, h * 0.5, a, center=True)
             if args.screenshot and not shot_done and (t >= (args.seconds - 0.5 if args.seconds else 3.0)):
                 renderer.screenshot(args.screenshot)   # vor dem Flip aus dem Back-Buffer

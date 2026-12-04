@@ -33,7 +33,8 @@ every_seconds = 180
 
 [volume]
 # Grundlautstärke ALLER Sprecher (KITT, HAL, BIBO, Ansagen) im Verhältnis zur Musik: 1.0 = wie gerendert, 0.5 = halb
-# so laut (-6 dB), 0.35 = gut ein Drittel (-9 dB). Der Drehknopf (unten) regelt zusätzlich darauf.
+# so laut (-6 dB), 0.35 = gut ein Drittel (-9 dB). Der Lautstärkeknopf regelt nach einem Druck zusätzlich darauf
+# ([music] toggle_keys, Faktor in logs/voice_volume.txt).
 voice_gain = 0.35
 # Eigener Drehknopf für die STIMME: am Cart aus (enabled = false), der zweite Knopf regelt die LED-Helligkeit ([led_knob]),
 # der erste die Lautstärke des ganzen Ausgangs ([music]); die Stimme folgt im Verhältnis voice_gain. Bei enabled = true
@@ -98,6 +99,15 @@ rel = false
 axis = ""
 max_percent = 100
 start_percent = 70
+# Druck auf den Lautstärkeknopf wechselt, was er regelt: Musik <-> Stimme (Ansagen, HAL, KITT, BIBO). Anzeige im Bild
+# ("REGLER: STIMME 60 %"), bei der Stimme dazu ein Satz als Hörprobe. toggle_keys = Taste(n), die der Druck schickt
+# (steht sonst im Launcher-Log als "Musikknopf: Taste ... ohne Funktion"); schickt er einen BTN-Code ("Taste ohne
+# Belegung: code = N"), in keymap.toml action = "knob_toggle". voice_step = Prozent je Raster, voice_max_percent =
+# Obergrenze (100 = Grundlautstärke [volume].voice_gain), voice_timeout = s ohne Drehen, dann wieder Musik (0 = bleibt).
+toggle_keys = ["KEY_MUTE"]
+voice_step = 10
+voice_max_percent = 200
+voice_timeout = 0
 
 [display]
 # 0 = native Auflösung des Displays (1920x1080 am Ninja V)

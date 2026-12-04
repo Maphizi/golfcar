@@ -59,6 +59,7 @@ class Action(str, Enum):
     VOICE_DOWN = "voice_down"
     MUSIC_UP   = "music_up"     # Drehknopf als Tasten: Musik lauter/leiser (launcher/music_knob.py)
     MUSIC_DOWN = "music_down"
+    KNOB_TOGGLE = "knob_toggle" # Druck auf den Lautstärkeknopf: regelt Musik <-> Stimme (launcher/music_knob.py)
     LED_UP     = "led_up"       # LED-Helligkeit heller/dunkler (launcher/led_knob.py)
     LED_DOWN   = "led_down"
 

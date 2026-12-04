@@ -121,9 +121,9 @@ def voice_gain() -> float:
 
 
 def voice_volume() -> float:
-    """Lautstärkefaktor der Stimme: Grundlautstärke voice_gain mal Drehknopf (0..1.5 aus logs/voice_volume.txt, 1.0 ohne Datei)."""
+    """Lautstärkefaktor der Stimme: Grundlautstärke voice_gain mal Drehknopf (0..2 aus logs/voice_volume.txt, 1.0 ohne Datei)."""
     try:
-        knob = min(1.5, max(0.0, float(VOICE_VOLUME_FILE.read_text().strip())))
+        knob = min(2.0, max(0.0, float(VOICE_VOLUME_FILE.read_text().strip())))
     except (OSError, ValueError):
         knob = 1.0
     return knob * voice_gain()

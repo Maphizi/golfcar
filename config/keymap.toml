@@ -88,6 +88,14 @@ action = "attract_off" # Autopilot aus (Schalter oben)
 # code   = 303
 # action = "music_down"
 
+# ── Druck auf den Lautstärkeknopf: regelt Musik <-> Stimme ─────────────────────────────────────────
+# Schickt der Druck eine Tastatur-Taste (KEY_MUTE), nimmt launcher/music_knob.py sie selbst ([music].toggle_keys).
+# Schickt er einen BTN-Code des Gamepad-Interfaces, steht er im Launcher-Log als "Taste ohne Belegung: code = N".
+# 274 ist der letzte unbelegte Code des Boards und daher hier vorbelegt; stimmt er nicht, die Zahl ändern.
+[[bindings]]
+code   = 274
+action = "knob_toggle"
+
 # ── Kippschalter A und B (unten neben dem Autopilot, je Stellung ein eigener Code) ───────────────
 # A: 271 = unten, 270 = oben; B: 273 = unten, 272 = oben (angelernt mit scripts/board_learn.py).
 # Aktionen frei wählbar: alle Modi (home, hal, campfire ...), fx, horn, horn2, talk, attract_on/off, voice_up/down, music_up/down.

@@ -65,6 +65,7 @@ class HalUI(PersonaUI):
         self.talk_mode = False          # Sprechmodus: Musik leise, Mikrofon an
         self.banner = ""                # Autopilot-Schalter (F16/F17): kurze Anzeige
         self.banner_t0 = -1e9
+        self.banner_col = (120, 255, 200)
         # vor super().__init__ (prepare_cfg läuft dort): ohne Mikrofon keine Spracherkennung laden
         self.mic = bool(lcfg.load_settings().get("hal", {}).get("mic", False))
         self.base_volume: float | None = None
@@ -185,7 +186,16 @@ class HalUI(PersonaUI):
             self.set_talk_mode(not self.talk_mode)
         elif key in (_key_code("F16"), _key_code("F17")):      # Autopilot-Schalter: nur anzeigen
             self.banner = "AUTOPILOT AN" if key == _key_code("F16") else "AUTOPILOT AUS"
+            self.banner_col = (120, 255, 200) if key == _key_code("F16") else (255, 120, 90)
             self.banner_t0 = time.monotonic()
+        elif key == _key_code("F18"):                   # Lautstärkeknopf: "REGLER: STIMME 60 %" / "MUSIK 70 %"
+            try:
+                from launcher import knob_banner
+                text, col = knob_banner.read()
+            except Exception:
+                text, col = "", (255, 255, 255)
+            if text:
+                self.banner, self.banner_col, self.banner_t0 = text, col, time.monotonic()
         elif key == pygame.K_SPACE and self.kipp_talk:
             self.set_talk_mode(True)
         elif key == pygame.K_BACKSPACE and self.kipp_talk:
@@ -243,7 +253,7 @@ class HalUI(PersonaUI):
     def draw_overlays(self, now: float, state: str, lu: str, lk: str) -> None:
         if now - self.banner_t0 < 2.5:
             a = min(1.0, (2.5 - (now - self.banner_t0)) / 0.6)
-            self.text(self.banner, 0.06, 0.5, 0.5, (120, 255, 200) if self.banner.endswith("AN") else (255, 120, 90), a)
+            self.text(self.banner, 0.06, 0.5, 0.5, self.banner_col, a)
         if self.figures.mix < 0.5:
             self.text("HAL", 0.032, 0.479, 0.713, (40, 160, 255), 1.0 - 2.0 * self.figures.mix)
             self.text("3000", 0.032, 0.526, 0.713, (240, 240, 245), 1.0 - 2.0 * self.figures.mix)

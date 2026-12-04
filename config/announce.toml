@@ -4,9 +4,18 @@
 # (logs/announce_recent.json). Leere Liste = keine Ansage.
 
 enabled = true
-volume = 0.6
+# Lautstärke der Ansagen im Verhältnis zu den anderen Sprechern (HAL, KITT); dazu kommen settings.toml [volume].voice_gain
+# und der Lautstärkeknopf im Stimmen-Modus. Bis 04.12. kam hier nichts an (pw-play ignorierte die Angabe, alle Ansagen
+# liefen voll); seitdem rechnet kitt/wavplay.py die Lautstärke in die Datei.
+volume = 1.0
 
 [lines]
+knob = [
+  "So laut spreche ich jetzt.",
+  "Test, Test. So klinge ich jetzt.",
+  "Stimme eingestellt. Ist das so besser?",
+  "So laut bin ich jetzt. Weiterdrehen, wenn es nicht passt.",
+]
 boot = [
   "KITT-Cart online. Hyperantrieb getarnt, Schilde bereit. Pilot leider auch.",
   "Systeme hochgefahren. Droidenkern aktiv. Ich bin bereit. Du hoffentlich auch.",

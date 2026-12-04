@@ -34,8 +34,9 @@ START_KEY = ecodes.KEY_ENTER
 TALK_KEY       = ecodes.KEY_F15  # Sprechtaste: HAL 3000 Musik leise + Mikrofon an/aus
 ATTRACT_KEY_ON  = ecodes.KEY_F16  # Autopilot-Schalter AN
 ATTRACT_KEY_OFF = ecodes.KEY_F17  # Autopilot-Schalter AUS
+KNOB_KEY        = ecodes.KEY_F18  # Lautstärkeknopf: Anzeige im laufenden Modus (launcher/knob_banner.py)
 
-ALL_KEYS = list(HAT_TO_KEY.values()) + [START_KEY, KIPP_KEY_AN, KIPP_KEY_AUS, TALK_KEY, ATTRACT_KEY_ON, ATTRACT_KEY_OFF]
+ALL_KEYS = list(HAT_TO_KEY.values()) + [START_KEY, KIPP_KEY_AN, KIPP_KEY_AUS, TALK_KEY, ATTRACT_KEY_ON, ATTRACT_KEY_OFF, KNOB_KEY]
 DEFAULTS = {"start_code": 266, "kipp_code": 267, "kipp_mode": "toggle", "talk_code": 0, "attract_code": 0, "horn_code": 0,
             "horn2_code": 0, "debounce_ms": 300}
 
@@ -60,8 +61,17 @@ class DPadRemap(threading.Thread):
         self.horn2_code   = int(c["horn2_code"])
         self.debounce = max(0.0, float(c["debounce_ms"]) / 1000.0)
         self._last_press: dict[int, float] = {}
+        self._ui_lock = threading.Lock()
         log.info("Tasten: Start=%d, Kippschalter=%d (%s), Sprechtaste=%s, Autopilot=%s, Hupe=%s, Entprellung %.0f ms",
                  self.start_code, self.kipp_code, self.kipp_mode, self.talk_code or "keine", self.attract_code or "keine", self.horn_code or "keine", self.debounce * 1000)
+
+    def inject_knob(self) -> bool:
+        """Anzeige des Lautstärkeknopfs im laufenden Modus auslösen (Taste F18; aus dem Knopf-Thread aufgerufen)."""
+        ui = self._ui
+        if ui is None:
+            return False
+        self._inject(ui, KNOB_KEY)
+        return True
 
     def inject_talk(self) -> bool:
         """Sprechtaste an den laufenden Modus schicken (vom Launcher-Thread aufgerufen)."""
@@ -124,9 +134,10 @@ class DPadRemap(threading.Thread):
         return None
 
     def _inject(self, ui, key: int) -> None:
-        ui.write(ecodes.EV_KEY, key, 1)
-        ui.write(ecodes.EV_KEY, key, 0)
-        ui.syn()
+        with self._ui_lock:                       # Launcher- und Knopf-Thread schreiben auch (inject_talk/inject_knob)
+            ui.write(ecodes.EV_KEY, key, 1)
+            ui.write(ecodes.EV_KEY, key, 0)
+            ui.syn()
 
     def _debounced(self, code: int) -> bool:
         """True, wenn dieselbe Taste gerade erst kam (dann ignorieren)."""

@@ -60,17 +60,14 @@ def play(kind: str) -> bool:
         log.warning("Klangeffekt %s fehlt (scripts/sfx_build.py ausführen)", name)
         return False
     vol = float(cfg.get("volume", 1.0))
-    if shutil.which("pw-play"):
-        cmd = ["pw-play", "-P", f"media.volume={vol}", str(p)]
-    elif shutil.which("aplay"):
-        cmd = ["aplay", "-q", str(p)]
-    else:
-        log.warning("Kein Abspielprogramm (pw-play/aplay)")
-        return False
     if _current and _current.poll() is None and kind in ("horn", "horn2"):
         _current.kill()                                   # Hupe unterbricht eine laufende Hupe
     try:
-        _current = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        from kitt import wavplay                          # Lautstärke in den Samples, pw-play kennt media.volume nicht
+        proc = wavplay.popen(p, vol)
+        if proc is None:
+            return False
+        _current = proc
         log.info("Klang: %s", name)
         return True
     except OSError as exc:

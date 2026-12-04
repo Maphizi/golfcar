@@ -72,6 +72,43 @@ class Launcher:
         except Exception as exc:
             log.debug("Ansage %s: %s", group, exc)
 
+    def _knob_changed(self, kind: str, target: str, text: str) -> None:
+        """Lautstärkeknopf gedreht oder gedrückt (aus dem Knopf-Thread): Anzeige im laufenden Modus, bei der Stimme eine
+        Hörprobe in der neuen Lautstärke (kurz nach dem letzten Raster, damit beim Drehen nicht jede Stufe spricht)."""
+        try:
+            from launcher import knob_banner
+            knob_banner.write(text)
+            dp = getattr(self, "dpad", None)
+            if dp is not None:
+                dp.inject_knob()
+        except Exception as exc:
+            log.debug("Knopf-Anzeige: %s", exc)
+        import threading
+        old = getattr(self, "_knob_timer", None)
+        if old is not None:
+            old.cancel()
+        self._knob_timer = None
+        if target == "voice":
+            t = threading.Timer(0.25 if kind == "toggle" else 0.7, self._voice_sample)
+            t.daemon = True
+            self._knob_timer = t
+            t.start()
+
+    def _voice_sample(self) -> None:
+        """Ein Satz in der aktuellen Stimmenlautstärke (Gruppe "knob" aus announce.toml, sonst eine andere Ansage)."""
+        try:
+            from kitt import announce
+            target = ""
+            try:
+                target = config._load("audio.toml").get("output", {}).get("target", "")
+            except Exception:
+                pass
+            for group in ("knob", "home", "boot"):
+                if announce.play(group, target):
+                    return
+        except Exception as exc:
+            log.debug("Hörprobe: %s", exc)
+
     # -- Setup -----------------------------------------------------------
     def prefetch_models(self) -> None:
         """Modelldateien einmal lesen, damit sie im RAM-Cache liegen (F5 lädt dann in Sekunden statt Minuten).
@@ -146,6 +183,7 @@ class Launcher:
             mus_cfg = self.settings.get("music", {})
             if mus_cfg.get("knob_enabled", True):
                 mk = MusicKnob(mus_cfg)
+                mk.on_change = self._knob_changed
                 mk.start()
                 self.inputs.append(mk)
                 self.mknob = mk
@@ -241,6 +279,13 @@ class Launcher:
                 log.info("%s: Knopf nicht gestartet ([volume]/[music]/[led_knob] in settings.toml)", action.value)
             else:
                 knob.nudge(1 if action in (Action.VOICE_UP, Action.MUSIC_UP, Action.LED_UP) else -1)
+            return
+        if action == Action.KNOB_TOGGLE:
+            knob = getattr(self, "mknob", None)
+            if knob is None:
+                log.info("knob_toggle: Musikknopf nicht gestartet ([music].knob_enabled in settings.toml)")
+            else:
+                knob.toggle()
             return
         if action in (Action.HORN, Action.HORN2, Action.FX):
             from launcher import sfx
