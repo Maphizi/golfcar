@@ -10,14 +10,19 @@
 // Bass-Schlag = Puffwelle (uShock0-2), Lampen-Lauflicht uStep/uStepPhase/uPattern. uSwarmT = Konfettikanone (Papier
 // aus zwei Kanonen unten + Süßigkeiten aus uBitsTex 8x2 à 128 als Perlenkette in den Strudel), uEjectT = Umkehrung
 // (Anschwellen, Knall, Fontäne, Bonbonregen), uBeamT = Regenbogenstrahl aus der Mitte, uZoom = Nahaufnahme.
+// Crew (uCrewTex = crew_heads.png, 4 Spalten x uCrewRows Reihen à 256: lächelt, lacht, erschrocken, zwinkert): eine
+// Wurfzelle >= 100 ist ein Crew-Kopf (Zelle - 100 = Spalte + 4 * Reihe) und läuft sonst wie jedes Objekt. Karussell
+// uCrewRide = (Alter oder -1, Anzahl, Dauer, Startwinkel), Reihen der Köpfe in uCrewRowsA/B (-1 = leer).
 in vec2 vUv;
 out vec4 fragColor;
 uniform float iTime;
 uniform vec2 iResolution;
 uniform float uRms, uBass, uMid, uHigh, uBeat, uSilent;
 uniform sampler2D uAudioTex;
-uniform sampler2D uSceneTex, uObjTex, uBitsTex;
-uniform vec2 uSceneSize, uObjSize, uBitsSize, uCenter;
+uniform sampler2D uSceneTex, uObjTex, uBitsTex, uCrewTex;
+uniform vec2 uSceneSize, uObjSize, uBitsSize, uCenter, uCrewSize;
+uniform float uCrewRows;
+uniform vec4 uCrewRide, uCrewRowsA, uCrewRowsB;
 uniform float uSeed, uRadius, uSquash, uFill, uBassS, uMidS, uHighS, uEnergy, uLive, uBeatPulse, uBeatStep;
 uniform float uStep, uStepPhase, uPattern, uFlash, uHallT, uHue, uSpinT, uZoom;
 uniform float uSwarmT, uEjectT, uBeamT, uRing0, uRing1, uRing2, uRing3, uRing4, uRing5, uShock0, uShock1, uShock2;
@@ -55,6 +60,17 @@ vec4 objCell(float idx, vec2 d) {                    // Wurfobjekt, d in -1..1
     float ci = mod(idx, 6.0), ri = floor(idx / 6.0);
     vec2 lo = vec2(ci * 192.0, (3.0 - ri) * 192.0);
     return bilin(uObjTex, lo + (d * 0.5 + 0.5) * 192.0, uObjSize, lo, lo + 191.0);
+}
+vec4 crewCell(float idx, vec2 d) {                   // Kopf der Crew, d in -1..1
+    if (abs(d.x) >= 1.0 || abs(d.y) >= 1.0) return vec4(0.0);
+    float ci = mod(idx, 4.0), ri = floor(idx / 4.0);
+    vec2 lo = vec2(ci * 256.0, (uCrewRows - 1.0 - ri) * 256.0);
+    return bilin(uCrewTex, lo + (d * 0.5 + 0.5) * 256.0, uCrewSize, lo, lo + 255.0);
+}
+vec4 throwCell(float idx, vec2 d) { return idx > 99.5 ? crewCell(idx - 100.0, d) : objCell(idx, d); }
+float crewRow(int k) {
+    return k == 0 ? uCrewRowsA.x : (k == 1 ? uCrewRowsA.y : (k == 2 ? uCrewRowsA.z : (k == 3 ? uCrewRowsA.w :
+          (k == 4 ? uCrewRowsB.x : (k == 5 ? uCrewRowsB.y : (k == 6 ? uCrewRowsB.z : uCrewRowsB.w))))));
 }
 vec4 bitCell(float idx, vec2 d) {                    // kleine Süßigkeit, d in -1..1
     if (abs(d.x) >= 1.0 || abs(d.y) >= 1.0) return vec4(0.0);
@@ -185,7 +201,7 @@ vec3 throwFx(vec3 col, vec2 qe, float t, int i, float live) {
         float phi = (mod(ang - PI * 0.5 + PI, TAU) - PI) * k + 0.25 * sin(t * 2.0 + seed) * (1.0 - k);
         vec2 v = (qe - c) / (OBJ * wob);
         vec2 ex = rot(phi) * vec2(-swirl, 0.0), ey = rot(phi) * vec2(0.0, 1.0);
-        vec4 s = objCell(th.y, vec2(dot(v, ex), dot(v, ey)));
+        vec4 s = throwCell(th.y, vec2(dot(v, ex), dot(v, ey)));
         return mix(col, s.rgb, s.a * fly);
     }
     // Phase B: Band auf der Spirale
@@ -210,7 +226,7 @@ vec3 throwFx(vec3 col, vec2 qe, float t, int i, float live) {
         float sid = floor((sy * 0.5 + 0.5) * strands);
         float sc = ((sid + 0.5) / strands) * 2.0 - 1.0;
         float within = abs(fract((sy * 0.5 + 0.5) * strands) - 0.5) * 2.0;          // 0 Mitte der Strähne .. 1 Rand
-        vec4 s = objCell(th.y, vec2(x, mix(y, sc, split)));
+        vec4 s = throwCell(th.y, vec2(x, mix(y, sc, split)));
         float gap = mix(1.0, smoothstep(1.0, 0.35, within), split);                 // Lücken zwischen den Strähnen
         float fuzz = 0.75 + 0.25 * noise(vec2(rel * 30.0 + seed, sid * 3.0));
         vec3 sc3 = s.rgb * (0.85 + 0.3 * (1.0 - within)) + vec3(1.0) * 0.18 * split * (1.0 - within);   // Zuckerglanz
@@ -297,6 +313,36 @@ void main() {
     }
     // ---- Geworfene Objekte
     for (int i = 0; i < 3; i++) col = throwFx(col, qe, t, i, live);
+    // ---- Die ganze Crew als Karussell: Köpfe fliegen von außen an, drehen eine Runde um die Schüssel (wippen im Beat,
+    // lachen und zwinkern im Wechsel) und trudeln dann nach außen weg
+    if (uCrewRide.x >= 0.0 && uCrewRide.y > 0.5) {
+        float ct = uCrewRide.x, cn = uCrewRide.y, dur = uCrewRide.z;
+        float cin = smoothstep(0.0, 1.3, ct);
+        float cout = smoothstep(dur - 1.6, dur, ct);
+        float crad = mix(1.6, ORBIT0 * 0.86, cin) + 1.5 * cout * cout;
+        float cang = uCrewRide.w + TAU * ct / (dur - 1.6);
+        float csz = 0.105 * mix(0.55, 1.0, cin) * (1.0 + 0.12 * uBeatPulse * live);
+        // Leuchtspur der Bahn, nur während der Runde
+        float lane = exp(max(-sq((length(qe) - crad) * 26.0), -60.0)) * cin * (1.0 - cout);
+        col += pastel(a / TAU + ct * 0.3) * lane * 0.14;
+        for (int k = 0; k < 8; k++) {
+            if (float(k) >= cn) break;
+            float row = crewRow(k);
+            if (row < 0.0) continue;
+            float fk = float(k);
+            float ak = cang + TAU * fk / cn;
+            vec2 c = vec2(cos(ak), sin(ak) * uSquash) * crad;
+            c.y += 0.018 * sin(t * 3.1 + fk * 1.9) + 0.022 * uBeatPulse * live * (mod(fk, 2.0) < 0.5 ? 1.0 : -1.0);
+            vec2 v = q - c;
+            if (abs(v.x) > csz * 1.5 || abs(v.y) > csz * 1.5) continue;
+            float tilt = 0.2 * sin(t * 2.3 + fk * 1.7) + cout * (ct - (dur - 1.6)) * 5.0 * (mod(fk, 2.0) < 0.5 ? 1.0 : -1.0);
+            vec2 d = rot(tilt) * v / csz;
+            col += pastel(fk / cn + ct * 0.1) * exp(-dot(d, d) * 1.3) * 0.22 * (1.0 - cout);        // Lichthof
+            float pose = mod(fk + uBeatStep, 2.0) < 0.5 ? 1.0 : 3.0;                                // lacht / zwinkert
+            vec4 hd = crewCell(pose + 4.0 * row, d);
+            col = mix(col, hd.rgb * 1.04, hd.a * smoothstep(0.0, 0.25, cin) * (1.0 - smoothstep(0.7, 1.0, cout)));
+        }
+    }
     // ---- Konfettikanone: Papierschnipsel aus zwei Kanonen unten, Süßigkeiten fliegen im Bogen und kreisen in den Strudel
     if (uSwarmT >= 0.0) {
         float st = uSwarmT;

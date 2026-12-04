@@ -190,7 +190,8 @@ class Controller:
         self.auto_swarm_at = now + self.rng.uniform(*self.auto_swarm)
         self.auto_eject_at = now + self.rng.uniform(*self.auto_eject)
         self.auto_crew_at = now + self.rng.uniform(*self.auto_crew)
-        self.test_event = os.environ.get("KITT_VORTEX_EVENT", "").strip().lower()      # crew | crewthrow
+        # Test: KITT_VORTEX_EVENT=crew | crewthrow | eject, auch als Liste "crewthrow,eject" (erstes nach 3 s, dann alle 9 s)
+        self.test_events = [e for e in os.environ.get("KITT_VORTEX_EVENT", "").strip().lower().split(",") if e]
         self.test_at = now + 3.0
         self.led_back_at: float | None = None
         self.demo_next = now + 3.0
@@ -450,12 +451,15 @@ class Controller:
                 self.crew_ride(auto=True)
             else:
                 self.auto_crew_at = now + 8.0
-        if self.test_event and now >= self.test_at:
-            ev, self.test_event = self.test_event, ""
+        if self.test_events and now >= self.test_at:
+            ev = self.test_events.pop(0)
+            self.test_at = now + 9.0
             if ev == "crew":
                 self.crew_ride()
             elif ev == "crewthrow":
                 self.throw(self.rng.choice(("left", "right")), crew=True)
+            elif ev == "eject":
+                self.eject()
         if self.ride_t0 is not None and (now - self.ride_t0 >= CREW_RIDE_SECONDS or self.eject_burst_done and self.eject_t0 is not None):
             self.ride_t0 = None
         eject_t = -1.0
@@ -564,9 +568,9 @@ class Controller:
         elif self.ride_t0 is not None:
             rt = now - self.ride_t0
             a = min(1.0, rt / 0.5) * min(1.0, max(0.0, CREW_RIDE_SECONDS - rt) / 1.2)
-            out.append(("DIE GANZE CREW DREHT EINE RUNDE", 0.04, 0.5, 0.2, white, 0.95 * a))
+            out.append(("DIE GANZE CREW DREHT EINE RUNDE", 0.04, 0.5, 0.52, white, 0.95 * a))     # mitten im Karussell
             names = "  ·  ".join(m.name for r in self.ride_rows for m in self.crew.members if m.row == r)
-            out.append((names, 0.016, 0.5, 0.255, pink, 0.8 * a))
+            out.append((names, 0.016, 0.5, 0.465, pink, 0.85 * a))
         elif now - self.beam_t0 < 1.4:
             out.append(("R E G E N B O G E N S T R A H L", 0.035, 0.5, 0.2, white, 1.0 - (now - self.beam_t0) / 1.4))
         elif self.swarm_t0 is not None and now - self.swarm_t0 < 2.0:

@@ -533,6 +533,14 @@ Fontäne, Bonbonregen, Bänder wickeln sich 5x schneller ab), ENTER Regenbogenst
 Overlays: je Wurf "NAME - WIRD ANGESAUGT / NN % ZU WATTE GEDREHT / KOMMT WIEDER RAUS", "SCHÜSSEL NN % VOLL · HEUTE VERSPONNEN: n".
 WLED `candyvortex`, `candyvortex_throw`, `candyvortex_eject`, `candyvortex_beam`; `led_state()`: `flow`, `sat`, `level`, `sparkle`,
 `burst_t0`, `hue`, `inward` (Programm `candy`). Fehlende Bilder: Watte läuft trotzdem.
+Crew im Strudel (Textur `uCrewTex` = `crew_heads.png`, `uCrewSize`, `uCrewRows`): ein `Throw` mit `member` ist ein Crew-Kopf,
+`uThrowN.y` >= `CREW_CELL` 100 = Zelle Spalte + 4 x Reihe (`Throw.cell_value()`: Anflug und Band erschrocken, nach der Umkehrung
+lachend; Shader `throwCell`/`crewCell`). Von selbst `CREW_AUTO_CHANCE` 0.25, von Hand jeder `CREW_HAND_EVERY` 3. Wurf, nie derselbe
+zweimal hintereinander; Overlay mit Namen in `member.color`, `member.line` als kleine zweite Zeile. Karussell `crew_ride()` DIE
+GANZE CREW (`CREW_RIDE_SECONDS` 10: 1,3 s Anflug, eine Runde, 1,6 s Abflug nach außen; von selbst `auto_crew` 150-300 s bei
+Energie > 0.4, nicht während der Umkehrung): `uCrewRide` = (Alter oder -1, Anzahl, Dauer, Startwinkel), Reihen in `uCrewRowsA/B`
+(bis 8 Köpfe, -1 = leer), Köpfe lachen/zwinkern im Beat-Wechsel. `KITT_VORTEX_EVENT=crew|crewthrow|eject`, auch als Liste
+(erstes nach 3 s, dann alle 9 s).
 Test: `python -m visualizers.engine candyvortex --test-signal --demo`.
 
 ### Das Einhorn (`visualizers/scenes/unicorn.py`, Taste 4 / HAL)
