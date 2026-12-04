@@ -23,10 +23,12 @@ Bis die Bilder da sind, laufen die Modi mit leeren Texturen (kein Absturz, nur l
 
 Stimme: hell, fröhlich, zu schnell (`de_DE-ramona-low`, höher gestellt, Märchenhall), eigene Sätze je Modus.
 
-**Die Crew (Runde 2, sobald Marcs Fotos da sind):** Marcs Kumpels ziehen ins Regenbogenland ein. Vorgesehene Plätze:
-Reiter im Verkehr der Rutsche, Wurfobjekte im Strudel, Gesichter als Masken des Einhorns ("das Einhorn setzt Jens auf"),
-vierter Automat DIE CREW im Casino, Picknickgäste auf der Wolkenwiese (die Decke im Bild bleibt dafür leer), Vermisstenplakate
-in Grauland ("VERMISST: SEINE FARBE"). Dazu je Person Name, Spitzname und eine Eigenheit für Ansagen und Missionen.
+**Die Crew (Runde 2):** Marcs Kumpels ziehen als Trickfilmfiguren ins Regenbogenland ein, jeder im Einhorn-Strampler in
+seiner Farbe. Plätze: Fans am Bahnrand, Reiter im Verkehr und Spalier auf der Rutsche; Wurfobjekte und Karussell im
+Strudel; Gesichter als Masken des Einhorns ("das Einhorn ist heute …"); vierter Automat DIE CREW im Casino; Picknickgäste
+auf der Decke der Wolkenwiese; Dorfbewohner und Vermisstenplakate in Grauland ("VERMISST: DIE FARBE VON …"). Namen,
+Spitznamen und je eine Eigenheit stehen in `config/crew.toml`. Bildformate, Prompts und die Anweisung an den Bot: Abschnitt
+"Runde 2: Die Crew" am Ende.
 
 ---
 
@@ -325,6 +327,10 @@ Wichtig:
 - Überall derselbe Stil (3D-Animationsfilm, Bonbonglanz), nirgends Fotorealismus, kein lesbarer Text.
 - Szenen 16:9, mindestens 1600 Pixel breit. Bögen exakt mit der genannten Spalten- und Reihenzahl, alle Zellen gleich
   groß, Hintergrund reines Schwarz, keine Rasterlinien, kein Objekt ragt in die Nachbarzelle.
+- Rückmeldung zu Block 1 (Rutsche, 04.12.): alle zwölf Bilder sind eingebaut und passen im Stil. Für die nächsten Bögen
+  bitte: Grund reines Schwarz (`ride_items` kam als schwarze Kästen auf Weiß), keine Trennlinien (`ride_traffic`,
+  `ride_flyers` hatten graue Linien), genau die genannte Reihenzahl (`ride_items` hatte eine dritte Reihe), Szenen ohne
+  Naht (`ride_realm_3` hatte eine dunkle Linie quer durchs Bild). Claude Code hat das diesmal herausgerechnet.
 - `ride_realm_0` bis `_5`: gleiche Kamera, Horizont auf halber Höhe, KEINE Bahn im Bild.
 - `ride_rider`, `unicorn_main`, `hero_unicorn`, `greyland_thief`: in allen Zellen exakt dieselbe Figur, gleiche Größe und
   Lage, nur Pose oder Geste ändert sich. Gelingt das in einem Bild nicht, lieber zwei Anläufe als ein Bogen mit
@@ -332,6 +338,57 @@ Wichtig:
 - `unicorn_costumes`: nur das Kostümteil, kein Kopf darunter.
 - `candy_frame`: die Mitte ist eine einzige reine Schwarzfläche.
 - Die vier Wiesenbilder und die zwei Graulandbilder müssen deckungsgleich sein (Bildbearbeitung, nicht neu erzeugen).
+- Nichts freistellen, nichts zuschneiden, nichts installieren. Nur die Rohbilder ablegen.
+
+Vor dem Committen `git pull --no-rebase origin claude/new-session-3cbx1m`, dann auf denselben Branch pushen.
+
+---
+
+## Runde 2: Die Crew
+
+Jeder Kumpel bekommt eine Trickfilmfigur im Stil des Themas, erzeugt aus seinem Foto. Die Fotos selbst kommen NICHT ins
+Repository (es ist öffentlich): Marc gibt sie dem Bot direkt in Discord mit, der Bot legt nur die fertigen Trickfilmbilder
+ab. Je Person zwei Bögen, jeweils vier Bilder nebeneinander auf reinem Schwarz:
+
+| Datei | Inhalt (von links nach rechts) | wird zu |
+|---|---|---|
+| `crew_<n>_heads` | Kopf frontal: lächelt, lacht mit offenem Mund, erschrocken, zwinkert | `assets/rainbow/crew_heads.png` (4 x n à 256) |
+| `crew_<n>_body` | ganze Figur im Einhorn-Strampler: winkt, jubelt im Sprung, sitzt im Schneidersitz mit Cupcake, reitet von hinten gesehen auf einem Hüpf-Einhorn und schaut über die Schulter zurück | `assets/rainbow/crew_body.png` (4 x n à 256x384) |
+
+`<n>` = Nummer der Person in `config/crew.toml` (1 bis 5, Reihenfolge der Fotos). Farbe des Stramplers je Person:
+1 rosa, 2 mintgrün, 3 gelb, 4 himmelblau, 5 fliederfarben. Daraus baut `scripts/crew_assets.py` (über
+`scripts/rainbow_assets.sh`) die beiden Bögen und den Casino-Bogen `assets/slots/candy_crew.png`. Fehlt eine Person,
+läuft alles mit den übrigen.
+
+### Prompts Crew (je Person einmal, mit dem Foto als Vorlage; `SUIT` = Farbe der Person)
+
+**crew_<n>_heads**
+```
+STYLE Turn the man in the attached photo into a 3D animated movie character. Keep him clearly recognizable: same hairstyle and hair color, same beard or stubble, same face shape, same eye color, same eyebrows; if he wears a cap or glasses in the photo, keep them. Character sheet, exactly 4 portraits side by side in one row, 4 cells of identical size, pure black background, no lines between the cells. Every cell shows the SAME character, head and neck only, same size, same position, facing the camera. Expressions from left to right: friendly closed-mouth smile; laughing out loud with wide open mouth; shocked with wide eyes and open mouth; cheeky wink with one eye closed and a grin
+```
+**crew_<n>_body**
+```
+STYLE The same 3D animated movie character as in the attached head sheet (the man from the attached photo, clearly recognizable). Character sheet, exactly 4 full body figures side by side in one row, 4 cells of identical size, pure black background, no lines between the cells, feet fully visible, same scale in every cell. He wears a fluffy SUIT unicorn onesie with a small golden horn and a rainbow mane on the hood, the hood is pushed back so his hair and face stay visible. Poses from left to right: standing and waving at the camera with one hand; jumping and cheering with both arms up; sitting cross-legged on the ground holding a cupcake; seen from behind, riding a white bouncy toy unicorn (space hopper with a unicorn head), looking back over his shoulder at the camera with a grin
+```
+
+### Anweisung an den Bot (Runde 2)
+
+Marc hängt fünf Fotos an die Nachricht (Reihenfolge = Nummer 1 bis 5). Die Fotos nur als Vorlage für die Bilderzeugung
+benutzen, NICHT ins Repository legen und nirgends sonst speichern oder hochladen.
+
+Für jede Person `n` zwei Bilder erzeugen (Prompts oben, `STYLE` aus dem Abschnitt "Stil" voranstellen, `SUIT` durch die
+Farbe ersetzen: 1 pink, 2 mint green, 3 yellow, 4 sky blue, 5 lilac):
+1. `crew_<n>_heads` mit dem Foto als Vorlage,
+2. `crew_<n>_body` mit dem Foto UND dem eben erzeugten `crew_<n>_heads` als Vorlage (damit es dieselbe Figur bleibt).
+
+Als PNG unter `assets/rainbow/raw/crew_<n>_heads.png` und `assets/rainbow/raw/crew_<n>_body.png` ablegen, zusammen 10
+Bilder, breites Format (16:9 oder breiter). Nach jeder Person committen und pushen.
+
+Wichtig:
+- Die Person muss wiederzuerkennen sein (Frisur, Bart, Gesichtsform, Mütze), aber als freundliche Trickfilmfigur, kein Foto.
+- In allen vier Zellen dieselbe Figur in gleicher Größe; reines Schwarz dahinter, keine Rasterlinien, keine Kästen, kein Text.
+- Bei `crew_<n>_body` müssen die Füße ganz im Bild sein, die Figuren dürfen sich nicht berühren.
+- Runde 1 läuft unverändert weiter (Reihenfolge der Blöcke wie oben); die Crew kann dazwischengeschoben werden.
 - Nichts freistellen, nichts zuschneiden, nichts installieren. Nur die Rohbilder ablegen.
 
 Vor dem Committen `git pull --no-rebase origin claude/new-session-3cbx1m`, dann auf denselben Branch pushen.
