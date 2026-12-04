@@ -147,6 +147,43 @@ command = ["{python}", "-m", "visualizers.engine", "paradox"]
 cwd = "{root}"
 stop_timeout = 3
 
+# Thema REGENBOGENLAND (docs/rainbow_plan.md)
+[modes.rainbowride]
+label = "REGENBOGENRUTSCHE"
+command = ["{python}", "-m", "visualizers.engine", "rainbowride"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.candyvortex]
+label = "ZUCKERWATTESTRUDEL"
+command = ["{python}", "-m", "visualizers.engine", "candyvortex"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.unicorn]
+label = "DAS EINHORN"
+command = ["{python}", "-m", "visualizers.engine", "unicorn"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.candyslots]
+label = "LOLLIPOP-CASINO"
+command = ["{python}", "-m", "visualizers.engine", "candyslots"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.cloudmeadow]
+label = "WOLKENWIESE"
+command = ["{python}", "-m", "visualizers.engine", "cloudmeadow"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.greyland]
+label = "GRAULAND"
+command = ["{python}", "-m", "visualizers.engine", "greyland"]
+cwd = "{root}"
+stop_timeout = 3
+
 [modes.viz_crt]
 label = "ZIELCOMPUTER"
 command = ["{python}", "-m", "visualizers.engine", "crt"]

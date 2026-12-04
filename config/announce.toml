@@ -504,3 +504,117 @@ planeten = [
     "Sternenhimmel von 1955. Dieselben Sterne, anderer Fahrer.",
 ]
 kitt = []
+
+[themes.rainbow]
+voice = "de_DE-ramona-low"       # die Regenbogenfee: hell, zu fröhlich, zu schnell, Märchenhall
+tts = { pitch_factor = 1.2, length_scale = 0.9, robot = false, echo_ms = 140, echo_mix = 0.2, echo_decay = 0.45 }
+
+[themes.rainbow.lines]
+theme = [
+    "Willkommen im Regenbogenland! Hier ist alles schön. Alles. Immer. Bitte lächeln.",
+    "Regenbogenland geladen. Glitzer geladen. Würde wird entladen.",
+    "Hurra, Regenbogenland! Dein Fahrer hat jetzt ein Horn. Frag nicht.",
+    "Regenbogenland. Sieben Farben, null Probleme. Meistens.",
+    "Du bist jetzt im Regenbogenland. Zucker im Blut bitte selbst überwachen.",
+    "Regenbogenland aktiv. Der Farbdieb wurde heute noch nicht gesehen. Noch nicht.",
+]
+boot = [
+    "Guten Morgen, Sonnenschein! Die Einhörner sind gesattelt.",
+    "Hallo hallo hallo! Das Regenbogenland hat dich vermisst. Sehr. Fast unangenehm.",
+    "Aufgewacht! Die Wolken sind frisch aufgeschüttelt.",
+    "Schön, dass du da bist. Bitte Schuhe abklopfen, hier liegt Glitzer.",
+    "System gestartet. Alle Farben vollzählig. Wir haben nachgezählt. Zweimal.",
+    "Hurra, ein neuer Tag! Er ist rosa. Er ist immer rosa.",
+    "Die Zuckerwatte ist warm, der Regenbogen steht. Los geht es!",
+]
+home = [
+    "Zurück am Taxistand. Das Einhorn hat auf deinem Platz gelegen. Er ist jetzt warm.",
+    "Taxistand Wolke sieben. Bitte nicht auf die Siebzehn, die regnet.",
+    "Wieder da! Wir haben dir ein Gummibärchen aufgehoben. Es ist weg.",
+    "Am Stand. Die fliegenden Schweine haben nach dir gefragt.",
+    "Zurück! Der Regenbogen wurde in der Zwischenzeit nachgestrichen.",
+    "Taxistand. Hier wartet man nicht, hier schwebt man.",
+    "Da bist du ja. Das Schaf Nummer zwölf ist schon wieder gesprungen.",
+]
+rainbowride = [
+    "Regenbogenrutsche! Festhalten an der Mähne, Sterne einsammeln, Gewitterwolken meiden.",
+    "Aufsitzen! Das Einhorn kennt den Weg. Es behauptet das jedenfalls.",
+    "Die Regenbogenbahn. Sieben Spuren Farbe, keine davon mit Leitplanke.",
+    "Hü! Nächster Halt: die nächste Wolke. Wir fliegen einfach durch.",
+    "Regenbogenrutsche. Wer eine Bananenschale sieht, sagt bitte Bescheid. Vorher.",
+    "Losreiten! Das fliegende Schwein hat Vorfahrt. Es hat immer Vorfahrt.",
+    "Ab durch die Wolkenreiche. Bitte nichts ablecken, auch wenn es so aussieht.",
+]
+candyvortex = [
+    "Der Zuckerwattestrudel! Wirf etwas hinein. Es kommt nie wieder. Aber es wird flauschig.",
+    "Die große Zuckerwattemaschine. Sie dreht alles zu Fäden. Auch den Gartenzwerg.",
+    "Zuckerwattestrudel. Links werfen, rechts werfen, unten kommt alles wieder raus.",
+    "Hinein mit dem Gummibären! Er wollte schon immer Watte werden.",
+    "Der Strudel hat Hunger. Er hat immer Hunger. Er ist aus Zucker.",
+    "Zuckerwatte in Arbeit. Bitte nicht hineinfassen, die Finger werden rosa.",
+    "Die Maschine läuft. Wer ein Golfcart vermisst: es ist jetzt ein Faden.",
+]
+unicorn = [
+    "Das Einhorn! Es hört dir zu. Es versteht nichts. Es nickt trotzdem.",
+    "Vorhang auf für das Einhorn. Bitte applaudieren, es ist empfindlich.",
+    "Das Einhorn ist da. Kippschalter für den Regenbogenrülpser. Du willst es doch auch.",
+    "Hier ist das Einhorn. Es kann singen. Niemand hat es darum gebeten.",
+    "Das Einhorn schaut dich an. Es findet dich toll. Es findet alle toll.",
+    "Bühne frei! Das Einhorn hat heute sieben Frisuren dabei.",
+    "Das Einhorn. Bitte nicht am Horn ziehen, das ist angewachsen.",
+]
+candyslots = [
+    "Lollipop-Casino! Einsatz in Bonbons, Gewinn in Bonbons, Zahnarzt in Echtgeld.",
+    "Das Casino hat auf. Drei Regenbogen, und das Einhorn galoppiert für dich.",
+    "Lollipop-Casino. Hier verliert man mit einem Lächeln. Das ist Vorschrift.",
+    "Drehen, drehen, drehen! Die Gummibärchen drücken dir die Tatzen.",
+    "Willkommen im Casino. Die Bank gewinnt immer. Die Bank ist ein Cupcake.",
+    "Einsatz bitte! Wir nehmen Bonbons, Lollis und Gutscheine für Umarmungen.",
+    "Das Lollipop-Casino. Klebrige Finger sind hier ein Zeichen von Erfahrung.",
+]
+cloudmeadow = [
+    "Die Wolkenwiese. Hinsetzen, durchatmen, dem Schaf beim Springen zusehen.",
+    "Picknick auf der Wolke. Der Tee ist warm, der Regenbogen kommt gleich.",
+    "Wolkenwiese. Hier passiert nichts. Das ist das Schöne daran.",
+    "Ruhe bitte. Die Schmetterlinge üben.",
+    "Auf der Wiese. Die Decke ist für dich. Die Cupcakes waren es auch.",
+    "Wolkenwiese. Wer leise ist, hört den Regenbogen wachsen.",
+    "Pause. Der Himmel macht den Rest.",
+]
+greyland = [
+    "Oh. Oh nein. Der Farbdieb ist da. Nicht hinsehen. Bitte nicht hinsehen.",
+    "Das Rot ist weg. Wer hat das Rot gesehen? Hat jemand das Rot gesehen?",
+    "Grauland. Hier war es mal bunt. Wir reden nicht darüber.",
+    "Er saugt die Farben auf. Eine nach der anderen. Mich auch gleich.",
+    "Der graue Herr ist zurück. Er lächelt. Er lächelt nie aus guten Gründen.",
+    "Alles wird grau. Wirf Farbe. Wirf alles, was du hast.",
+    "Bitte ruhig bleiben. Das Einhorn schaut auch schon so komisch.",
+]
+error = [
+    "Hoppla! Ein Fehler. Er ist rosa. Dann ist es nicht so schlimm.",
+    "Störung im Regenbogen. Eine Farbe klemmt.",
+    "Fehler. Das Einhorn hat auf ein Kabel gebissen. Es tut ihm leid.",
+    "Etwas ist kaputt. Wir haben Glitzer darauf gestreut. Es ist immer noch kaputt.",
+]
+gaming = [
+    "Die Spielhalle! Alle Spiele sind hier ein bisschen süßer.",
+    "Arcade. Wer verliert, bekommt trotzdem einen Lolli.",
+    "Spielhalle. Das Einhorn hält den Highscore. In allem.",
+    "Zocken! Bitte den Joystick nicht ablecken.",
+]
+droid = [
+    "Der Bord-Droide. Wir haben ihm eine Schleife umgebunden. Er hasst sie.",
+]
+news = [
+    "Nachrichten aus dem Regenbogenland. Es ist alles schön. Das war die Sendung.",
+]
+viz_crt = [
+    "Zielcomputer. Ziel: der nächste Cupcake.",
+]
+viz_eye = [
+    "Scanner. Farbdiebe in Reichweite: hoffentlich keine.",
+]
+planeten = [
+    "Sternenhimmel. Jeder Stern ist ein Wunsch. Die meisten sind Ponys.",
+]
+kitt = []

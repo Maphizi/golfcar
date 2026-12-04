@@ -42,6 +42,12 @@ class Action(str, Enum):
     ALMANACSLOTS = "almanacslots"  # Zukunft: Almanach
     SQUARE = "square"          # Zukunft: Marktplatz
     PARADOX = "paradox"        # Zukunft: Paradoxon
+    RAINBOWRIDE = "rainbowride"    # Regenbogenland: Regenbogenrutsche
+    CANDYVORTEX = "candyvortex"    # Regenbogenland: Zuckerwattestrudel
+    UNICORN = "unicorn"            # Regenbogenland: Das Einhorn
+    CANDYSLOTS = "candyslots"      # Regenbogenland: Lollipop-Casino
+    CLOUDMEADOW = "cloudmeadow"    # Regenbogenland: Wolkenwiese
+    GREYLAND = "greyland"          # Regenbogenland: Grauland
     TALK = "talk"              # Sprechtaste: bei HAL Musik leise + Mikrofon an/aus (Taste F15 an den Modus)
     HORN     = "horn"          # Hupe des Themas (assets/sfx/<thema>_horn.wav) + LED-Blitz
     HORN_OFF = "horn_off"      # Hupe-Schalter zurück in die Mitte: nichts (Ton läuft aus)
@@ -90,6 +96,12 @@ ACTION_TO_MODE = {
     Action.ALMANACSLOTS: "almanacslots",
     Action.SQUARE: "square",
     Action.PARADOX: "paradox",
+    Action.RAINBOWRIDE: "rainbowride",
+    Action.CANDYVORTEX: "candyvortex",
+    Action.UNICORN: "unicorn",
+    Action.CANDYSLOTS: "candyslots",
+    Action.CLOUDMEADOW: "cloudmeadow",
+    Action.GREYLAND: "greyland",
     Action.HOME: "home",
 }
 

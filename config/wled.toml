@@ -974,3 +974,249 @@ col = [255, 220, 160]
 col2 = [255, 120, 30]
 sx  = 80
 ix  = 150
+
+# ── Thema REGENBOGENLAND (docs/rainbow_plan.md) ───────────────────────────────
+# Unter dem Launcher streamt das LED-Programm "rainbow" (launcher/ledstream.py); diese Profile sind Helligkeit, Farben
+# und der Rückfall ohne Stream.
+[modes.rainbowride]         # Regenbogenrutsche: laufender Regenbogen
+bri = 47
+fx  = 9
+col = [255, 80, 180]
+col2 = [60, 200, 255]
+sx  = 140
+ix  = 128
+pal = 11
+
+[modes.candyvortex]         # Zuckerwattestrudel: Rosa und Hellblau
+bri = 45
+fx  = 2
+col = [255, 110, 200]
+col2 = [90, 200, 255]
+sx  = 90
+ix  = 150
+
+[modes.unicorn]             # Das Einhorn: Pastell-Regenbogen, ruhig
+bri = 45
+fx  = 9
+col = [255, 150, 220]
+col2 = [150, 120, 255]
+sx  = 60
+ix  = 128
+pal = 11
+
+[modes.candyslots]          # Lollipop-Casino: Zuckerstange rot-weiß
+bri = 47
+fx  = 162
+col = [255, 40, 70]
+col2 = [255, 255, 255]
+sx  = 120
+ix  = 160
+
+[modes.candyslots_win]      # Gewinn: Rosa/Gold
+bri = 60
+fx  = 87
+col = [255, 120, 200]
+col2 = [255, 200, 60]
+sx  = 200
+ix  = 200
+
+[modes.candyslots_jackpot]  # Jackpot: Regenbogen schnell
+bri = 63
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 80, 180]
+sx  = 255
+ix  = 128
+pal = 11
+
+[modes.cloudmeadow]         # Wolkenwiese: Himmelblau, sehr ruhig (Tageszeiten unten)
+bri = 38
+fx  = 2
+col = [120, 200, 255]
+col2 = [255, 170, 210]
+sx  = 30
+ix  = 150
+
+[modes.greyland]            # Grauland: fahles Weiß, fast aus
+bri = 30
+fx  = 2
+col = [150, 150, 160]
+col2 = [20, 20, 25]
+sx  = 40
+ix  = 150
+
+# ── Regenbogenland-Ereignisse ────────────────────────────────────────────────
+[modes.rainbowride_boost]   # Regenbogen-Booster (3 s): schneller Regenbogen
+bri = 60
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 80, 180]
+sx  = 255
+ix  = 128
+pal = 11
+
+[modes.rainbowride_gate]    # Wolkentor (3 s): weiß, weich
+bri = 55
+fx  = 2
+col = [255, 240, 250]
+col2 = [255, 170, 220]
+sx  = 120
+ix  = 150
+
+[modes.rainbowride_loop]    # Looping (4 s): Regenbogen rückwärts
+bri = 58
+fx  = 9
+col = [255, 200, 60]
+col2 = [255, 80, 180]
+sx  = 230
+ix  = 128
+pal = 11
+
+[modes.rainbowride_grey]    # der Farbdieb am Bahnrand (6 s): grau
+bri = 30
+fx  = 2
+col = [140, 140, 150]
+col2 = [20, 20, 25]
+sx  = 40
+ix  = 150
+
+[modes.candyvortex_throw]   # Wurf (3 s): Rosa blitzt
+bri = 55
+fx  = 2
+col = [255, 90, 190]
+col2 = [255, 230, 120]
+sx  = 150
+ix  = 150
+
+[modes.candyvortex_eject]   # Umkehrung (8 s): Bonbonregen
+bri = 63
+fx  = 87
+col = [255, 120, 200]
+col2 = [90, 220, 255]
+sx  = 220
+ix  = 220
+
+[modes.candyvortex_beam]    # Regenbogenstrahl (3 s)
+bri = 63
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 80, 180]
+sx  = 255
+ix  = 128
+pal = 11
+
+[modes.unicorn_mask]        # Kostüm (3 s): Gold
+bri = 55
+fx  = 2
+col = [255, 200, 70]
+col2 = [255, 110, 200]
+sx  = 150
+ix  = 150
+
+[modes.unicorn_burp]        # Regenbogenrülpser (5 s)
+bri = 63
+fx  = 9
+col = [255, 255, 255]
+col2 = [120, 255, 120]
+sx  = 255
+ix  = 128
+pal = 11
+
+[modes.unicorn_sing]        # es singt (4 s): Rosa pulst
+bri = 55
+fx  = 2
+col = [255, 120, 210]
+col2 = [170, 120, 255]
+sx  = 170
+ix  = 150
+
+[modes.cloudmeadow_dawn]    # Morgen: Pfirsich
+bri = 36
+fx  = 2
+col = [255, 170, 140]
+col2 = [255, 210, 120]
+sx  = 30
+ix  = 150
+
+[modes.cloudmeadow_day]     # Tag: Himmelblau
+bri = 40
+fx  = 2
+col = [120, 200, 255]
+col2 = [255, 255, 255]
+sx  = 30
+ix  = 150
+
+[modes.cloudmeadow_sunset]  # Abend: Orange und Violett
+bri = 38
+fx  = 2
+col = [255, 120, 60]
+col2 = [170, 80, 220]
+sx  = 30
+ix  = 150
+
+[modes.cloudmeadow_night]   # Nacht: tiefes Blau
+bri = 22
+fx  = 2
+col = [40, 70, 200]
+col2 = [120, 90, 220]
+sx  = 20
+ix  = 150
+
+[modes.cloudmeadow_rainbow] # zweiter Regenbogen wächst (6 s)
+bri = 55
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 80, 180]
+sx  = 120
+ix  = 128
+pal = 11
+
+[modes.cloudmeadow_balloons] # Luftballons steigen (5 s)
+bri = 48
+fx  = 2
+col = [255, 80, 90]
+col2 = [255, 210, 60]
+sx  = 100
+ix  = 150
+
+[modes.greyland_grey]       # Grauland (Phase): Asche
+bri = 22
+fx  = 2
+col = [110, 110, 120]
+col2 = [0, 0, 0]
+sx  = 30
+ix  = 150
+
+[modes.greyland_drop]       # die Farben kehren zurück (4 s)
+bri = 63
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 80, 180]
+sx  = 255
+ix  = 128
+pal = 11
+
+[modes.greyland_blackout]   # Stille (8 s): fast aus, ein roter Herzschlag
+bri = 12
+fx  = 2
+col = [120, 10, 30]
+col2 = [0, 0, 0]
+sx  = 30
+ix  = 150
+
+[modes.greyland_help]       # das Einhorn kommt (5 s): Farbspur
+bri = 55
+fx  = 9
+col = [255, 255, 255]
+col2 = [255, 120, 200]
+sx  = 200
+ix  = 128
+pal = 11
+
+[modes.greyland_splash]     # Farbeimer (3 s): ein Klecks Farbe
+bri = 50
+fx  = 2
+col = [255, 60, 160]
+col2 = [60, 220, 120]
+sx  = 150
+ix  = 150

@@ -80,7 +80,7 @@ class Controller:
         self.rng = random.Random()
         self.settings = lcfg.load_settings()
         self.name = str(self.settings.get("launcher", {}).get("pilot_name", "PILOT")).upper()
-        self.themes = ltheme.themes() or [ltheme.current()]
+        self.themes = ltheme.selectable() or [ltheme.current()]
         cur = ltheme.current().get("name")
         self.idx = next((i for i, t in enumerate(self.themes) if t.get("name") == cur), 0)
         self.chosen = self.idx

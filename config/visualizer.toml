@@ -220,6 +220,48 @@ shader = "paradox"
 controller = "paradox"     # Paradoxon (Zukunft-Taste 7)
 render_scale = 0.6
 
+# ── Thema REGENBOGENLAND (docs/rainbow_plan.md) ───────────────────────────────
+[scenes.rainbowride]
+shader = "rainbowride"
+controller = "rainbowride" # Regenbogenrutsche (Regenbogen-Taste 2)
+render_scale = 0.6
+horizon = 0.5              # Horizont der Wolkenreiche (Anteil, y von unten)
+realm_every = [70, 120]    # Sekunden Ritt zwischen zwei Wolkenreichen (Wolkentor)
+
+[scenes.candyvortex]
+shader = "candyvortex"
+controller = "candyvortex" # Zuckerwattestrudel (Regenbogen-Taste 3)
+render_scale = 0.6
+center = [0.5, 0.5]        # Mitte der Schüssel (Anteile, y von unten)
+radius = 0.16              # Radius der Schüssel (Anteil der Bildhöhe)
+
+[scenes.unicorn]
+shader = "unicorn"
+controller = "unicorn"     # Das Einhorn (Regenbogen-Taste 4)
+render_scale = 0.6
+frame = [0.5, 0.56, 0.34]  # Einhorn auf der Bühne: x, y Mitte, Breite
+mask_fit = [0.0, 0.3, 0.6] # Kostüm über dem Kopf: dx, dy, Größe (Kopf-Einheiten -1..1)
+mouth = [0.0, -0.3]        # Maul für den Regenbogenrülpser (Kopf-Einheiten)
+
+[scenes.candyslots]
+shader = "slots"
+controller = "candyslots"  # Süsswarenland, Einhornstall, Wolkenbäckerei (Regenbogen-Taste 5), gemeinsamer Shader "slots", Rahmen candy_frame.png
+render_scale = 0.6
+area = [0.15, 0.08, 0.85, 0.9]   # Walzenfläche = Schwarzfläche des Rahmens (x0, y0, x1, y1, y von unten)
+
+[scenes.cloudmeadow]
+shader = "cloudmeadow"
+controller = "cloudmeadow" # Wolkenwiese (Regenbogen-Taste 6)
+render_scale = 0.6
+horizon = 0.5              # Kante der Wolke / Horizont (y von unten)
+blanket = [0.5, 0.2, 0.3]  # Picknickdecke: x, y Mitte, Breite (dort sitzt später die Crew)
+cycle_minutes = 3          # Minuten je Tageszeit
+
+[scenes.greyland]
+shader = "greyland"
+controller = "greyland"    # Grauland (Regenbogen-Taste 7)
+render_scale = 0.6
+
 # ── Startbildschirm (Modus boot) ──────────────────────────────────────────────
 [scenes.splash]
 shader = "splash"

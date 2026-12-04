@@ -91,3 +91,28 @@ cover_style = 1
 color_a = [0.95, 0.15, 0.65]
 color_b = [0.1, 0.75, 0.95]
 tint = [0.95, 0.2, 0.7]
+
+# Thema REGENBOGENLAND (docs/rainbow_plan.md). Erscheint am Taxistand erst, wenn assets/taxi/rainbow/driver.png da ist
+# (needs = Datei, die es geben muss; bis dahin nur über scripts/kittctl <modus> erreichbar).
+[[themes]]
+name = "rainbow"
+content = "rainbow"
+needs = "assets/taxi/rainbow/driver.png"
+modes = { viz_psychedelic = "rainbowride", blackhole = "candyvortex", hal = "unicorn", slots = "candyslots", campfire = "cloudmeadow", error = "greyland" }
+title = "REGENBOGENLAND"
+tagline = "ZUCKERWATTE, EINHÖRNER UND EIN FAHRER MIT GLITZER"
+dir = "rainbow"
+driver_title = "EINHORN-PILOT"
+eyes = [[0.44, 0.66], [0.56, 0.66]]
+eye_r = 0.027
+missions = [
+  "EINHORN ZUM FRISEUR, MÄHNE IN SIEBEN FARBEN", "ZUCKERWATTE NICHT IM REGEN PARKEN",
+  "DER FARBDIEB WURDE AM LOCH 7 GESEHEN", "GUMMIBÄRCHEN ZÄHLEN, KEINS ESSEN. KEINS.",
+  "REGENBOGEN NACHSTREICHEN, LILA IST ALLE", "FLIEGENDES SCHWEIN HAT VORFAHRT",
+  "WOLKE SIEBEN, BITTE NICHT AUF DIE SIEBZEHN", "GLITZER NACHFÜLLEN VOR SONNENUNTERGANG",
+  "SCHAF NUMMER 12 IST SCHON WIEDER GESPRUNGEN",
+]
+cover_style = 4
+color_a = [1.0, 0.45, 0.75]
+color_b = [0.35, 0.8, 1.0]
+tint = [1.0, 0.5, 0.8]

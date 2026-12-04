@@ -3,6 +3,7 @@
     from launcher import theme
     theme.current()          -> dict des gewählten Themas (name, title, color_a, ...)
     theme.set_current(name)  -> speichert die Wahl
+    theme.selectable()       -> Themen für den Taxistand (ohne die, deren Bildsatz noch fehlt: needs)
     theme.content()          -> Inhaltssatz des Themas ("space"); Standard ist das Thema mit default = true
 Modi bekommen den Namen zusätzlich als Umgebungsvariable KITT_THEME.
 """
@@ -20,6 +21,12 @@ def themes() -> list[dict]:
         return list(config._load("themes.toml").get("themes", []))
     except Exception:
         return []
+
+
+def selectable() -> list[dict]:
+    """Themen, die am Taxistand wählbar sind: `needs = "<datei>"` in themes.toml blendet ein Thema aus, solange die Datei
+    fehlt (Bildsatz noch nicht da). Über KITT_THEME / kittctl bleibt es erreichbar."""
+    return [t for t in themes() if not t.get("needs") or (config.ROOT / str(t["needs"])).exists()]
 
 
 def current_name() -> str:
