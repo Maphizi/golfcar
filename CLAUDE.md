@@ -464,8 +464,9 @@ Casino-Bögen `assets/slots/candy_*.png` (Formate stehen im Skript). `needs = "a
 läuft es trotzdem. Testbilder ohne Bot: `scripts/rainbow_placeholders.py` (bunte Formen in denselben Formaten, NICHT committen;
 `assets/rainbow/*.png` und `assets/slots/candy_*.png` stehen dafür lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
 Stand 04.12.: alle 35 Bilder der Runde 1 sind vom Bot da (`assets/rainbow/raw/`), die Atlanten und der Taxi-Bildsatz sind im
-Repo, das Thema steht damit am Taxistand zur Wahl. Nur die Crew-Bögen (`crew_heads.png`, `crew_body.png`, `candy_crew.png`) sind
-noch Platzhalter und nicht im Repo.
+Repo, das Thema steht damit am Taxistand zur Wahl. Auch die Crew ist echt: der Bot hat für fünf Kumpels die Rohbilder
+`crew_1..5_heads|body.png` geliefert, die Bögen `crew_heads.png`, `crew_body.png` und `candy_crew.png` sind im Repo. Namen,
+Spitznamen und Eigenheiten in `config/crew.toml` sind noch Platzhalter (KUMPEL 1..5), bis Marc sie nennt.
 Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
 Aktionen `launcher/actions.py`. Hupe/Effekte `rainbow_*` in `sfx_build.py` (Fahrradklingel, Spielzeughupe, Feenstaub,
 Rutschpfeife, Boing; neue Themen in `main()` ans Ende, sonst ändern sich die älteren Klänge über den gemeinsamen
@@ -485,7 +486,11 @@ rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (ko
 Marcs Kumpels als Trickfilmfiguren im Einhorn-Strampler. `config/crew.toml` `[[crew]]` je Person `id`, `name`, `nick`, `line`
 (Eigenheit für Einblendungen), `suit` (Farbe); Reihenfolge = Reihe in den Bögen. Rohbilder des Bots `assets/rainbow/raw/
 crew_<id>_heads.png` / `crew_<id>_body.png` (je 4 Bilder nebeneinander auf Schwarz, erzeugt aus den Fotos; die Fotos selbst
-kommen NICHT ins Repo, es ist öffentlich), `scripts/crew_assets.py` (aus `rainbow_assets.sh`) baut `crew_heads.png` (4 x n à
+kommen NICHT ins Repo, es ist öffentlich), `scripts/crew_assets.py` (aus `rainbow_assets.sh`; sucht die vier Figuren als
+zusammenhängende Flächen statt in gleichen Vierteln `_split`, füllen die Bilder ihre Felder ganz, nimmt es jedes Feld für sich;
+Trennlinien des Generators fallen weg `_mask`, Köpfe werden unter dem Hals weich abgeschnitten `_neck_cut`, dunkler Leuchthof
+`_trim_halo`, Farbe läuft in den durchsichtigen Rand `_bleed` = keine dunkle Kontur; ein Maßstab je Kopf-Reihe und für
+winken/jubeln) baut `crew_heads.png` (4 x n à
 256: 0 lächelt, 1 lacht, 2 erschrocken, 3 zwinkert), `crew_body.png` (4 x n à 256x384, Fußpunkt unten: 0 winkt, 1 jubelt,
 2 sitzt, 3 reitet von hinten) und den Casino-Bogen `assets/slots/candy_crew.png` (Köpfe + Golfcart/Donut/Krone aus den
 Rutschen-Bögen, letzte Kachel = alle zusammen). `crew.load()` (gecacht) liefert `Crew` (`members` nur mit gefüllter Reihe,
