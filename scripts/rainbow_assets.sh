@@ -44,16 +44,27 @@ cut ride_donut ride_donut.png 1 1 768 768 0 glow      # Alpha aus der Helligkeit
 echo "== Zuckerwattestrudel =="
 plate vortex_scene vortex_scene.png
 slice vortex_objects vortex_objects.png 6 4 192
-cut candy_bits candy_bits.png 8 2 128 128 1 glow
+slice candy_bits candy_bits.png 8 2 128
 echo "== Das Einhorn =="
 plate unicorn_scene unicorn_scene.png
-cut unicorn_main unicorn_main.png 8 4 256 288 0 fill
-grid unicorn_costumes unicorn_costumes.png 8 2 256 12
+cut unicorn_main unicorn_main.png 8 4 256 288 0 fillh
+# Kostüme: der Generator hält das Raster nicht ein -> die 16 Teile suchen und neu setzen, dann freistellen
+s=$(f unicorn_costumes); [ -n "$s" ] && $C objects "$s" "$TMP/costumes.png" 8 2 >/dev/null 2>&1 \
+  && $T cut "$OUT/unicorn_costumes.png" "$TMP/costumes.png" 8 2 256 256 1 soft 2>/dev/null | tail -1 || echo "  fehlt/unsauber: unicorn_costumes"
 echo "== Lollipop-Casino =="
 scale candy_frame assets/slots/candy_frame.png 1920 1080
-for n in candy_sweets candy_stable candy_bakery; do scale $n assets/slots/$n.png 768 510; done
-slice hero_unicorn hero_unicorn.png 8 1 256
-slice hero_unicorn hero_unicorn_fig.png 8 1 192         # Figurenbogen des Slot-Shaders (Zellen 192 px)
+for n in candy_sweets candy_stable candy_bakery; do          # Rasterlinien raus, dann auf 768x510
+  s=$(f $n); [ -n "$s" ] || { echo "  fehlt: $n"; continue; }
+  $C grid "$s" "$TMP/$n.png" 3 3 >/dev/null 2>&1 && [ -s "$TMP/$n.png" ] && cp "$TMP/$n.png" "$RAW/.$n.clean.png"
+  scale ".$n.clean" assets/slots/$n.png 768 510; rm -f "$RAW/.$n.clean.png"
+done
+# Galopp: der Bot liefert 5x2 Phasen in Rahmen -> säubern, die ersten acht in eine Reihe, dann schneiden
+s=$(f hero_unicorn); if [ -n "$s" ]; then
+  $C grid "$s" "$TMP/hero0.png" 5 2 >/dev/null 2>&1 && $C retile "$TMP/hero0.png" "$TMP/hero.png" 5 2 8 1 >/dev/null 2>&1
+  [ -s "$TMP/hero.png" ] || cp "$s" "$TMP/hero.png"
+  $T slice "$OUT/hero_unicorn.png" "$TMP/hero.png" 8 1 256 1 2>/dev/null | tail -1
+  $T slice "$OUT/hero_unicorn_fig.png" "$TMP/hero.png" 8 1 192 1 2>/dev/null | tail -1   # Figurenbogen des Slot-Shaders
+else echo "  fehlt: hero_unicorn"; fi
 echo "== Wolkenwiese =="
 for n in day dawn sunset night; do plate meadow_$n meadow_$n.png; done
 slice meadow_things meadow_things.png 8 3 192
@@ -64,6 +75,7 @@ cut greyland_thief greyland_thief.png 4 2 256 384 0 fill
 slice greyland_creatures greyland_creatures.png 4 3 256
 echo "== Taxistand =="
 m=$(f taxi_mission); s=$(f taxi_sprites)
+[ -n "$s" ] && $C grid "$s" "$TMP/taxi_sprites.png" 8 3 >/dev/null 2>&1 && [ -s "$TMP/taxi_sprites.png" ] && s="$TMP/taxi_sprites.png"
 [ -n "$m" ] && [ -n "$s" ] && $PY scripts/taxi_sprites.py "$m" "$s" --out assets/taxi/rainbow 2>/dev/null | tail -2 || echo "  fehlt: taxi_mission / taxi_sprites"
 scale taxi_driver assets/taxi/rainbow/driver.png 1024 1024
 echo "== Die Crew (Runde 2) =="

@@ -455,6 +455,9 @@ Casino-Bögen `assets/slots/candy_*.png` (Formate stehen im Skript). `needs = "a
 `theme.selectable()` (Taxistand) blendet ein Thema aus, solange die Datei fehlt; über `KITT_THEME=rainbow` / `kittctl <modus>`
 läuft es trotzdem. Testbilder ohne Bot: `scripts/rainbow_placeholders.py` (bunte Formen in denselben Formaten, NICHT committen;
 `assets/rainbow/*.png` und `assets/slots/candy_*.png` stehen dafür lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
+Stand 04.12.: alle 35 Bilder der Runde 1 sind vom Bot da (`assets/rainbow/raw/`), die Atlanten und der Taxi-Bildsatz sind im
+Repo, das Thema steht damit am Taxistand zur Wahl. Nur die Crew-Bögen (`crew_heads.png`, `crew_body.png`, `candy_crew.png`) sind
+noch Platzhalter und nicht im Repo.
 Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
 Aktionen `launcher/actions.py`. Hupe/Effekte `rainbow_*` in `sfx_build.py` (Fahrradklingel, Spielzeughupe, Feenstaub,
 Rutschpfeife, Boing; neue Themen in `main()` ans Ende, sonst ändern sich die älteren Klänge über den gemeinsamen
@@ -482,7 +485,11 @@ Rutschen-Bögen, letzte Kachel = alle zusammen). `crew.load()` (gecacht) liefert
 `body(col)` = Zelle Spalte + 4 x Reihe. Ohne Bögen ist die Crew leer und alle Szenen laufen wie ohne (`KITT_NO_CREW=1` zum
 Testen). Platzhalter: `rainbow_placeholders.py` `crew_sheets()`. Bögen des Generators säubert `scripts/sheet_clean.py`
 (`grid`: Rasterlinien bzw. schwarze Kästen auf Weiß, überzählige Reihen; `line`: Störzeilen in Vollbildern), `trip_assets.py
-slice … 1` / `cut … fillh` öffnen eingeschlossenes reines Schwarz in den Figuren (`punch_holes`).
+slice … 1` / `cut … fillh` öffnen eingeschlossenes reines Schwarz in den Figuren (`punch_holes`). Weitere Modi von
+`sheet_clean.py`: `objects IN OUT COLS ROWS` (Bogen ohne festes Raster: die COLS x ROWS größten Objekte finden, zusammengewachsene
+teilen, in Lesereihenfolge neu ins Raster legen; für `unicorn_costumes`), `retile IN OUT COLS ROWS OCOLS OROWS` (z. B. 5x2 ->
+8x1 für `hero_unicorn`); `grid` hebt außerdem dunkelgraue Felder auf Schwarz und nimmt je Zelle dünne Linien und Rahmenreste
+weg. `trip_assets.py cut … soft` = Objekte mit Leuchtrand (fester Kern, Schein läuft weich aus, kein dunkler Hof; Kostüme).
 
 ### Regenbogenrutsche (`visualizers/scenes/rainbowride.py`, Taste 2)
 Ritt auf dem Einhorn über eine Regenbogenbahn; anders als Neonfahrt/Zeitsprung ist die Bahn NICHT im Bild, der Shader rechnet

@@ -184,7 +184,7 @@ void main() {
             float hs = hl - min(hm.r, min(hm.g, hm.b));
             float hornK = smoothstep(1.0, 0.6, length((d - uHorn + vec2(0.0, 0.25)) / vec2(0.2, 0.42)));
             float colored = smoothstep(0.22, 0.48, hs) * (1.0 - hornK);
-            hm.rgb = mix(hm.rgb, hueShift(hm.rgb, uHue), colored);
+            hm.rgb = mix(hm.rgb, hueShift(hm.rgb, 0.3 * sin(uHue)), colored);   // nur ein Schimmer: Wangen bleiben rosa, das Horn gold
             hm.rgb *= 1.0 + colored * (0.15 * uBeatPulse + 0.25 * uFlash);                // Mähne leuchtet im Takt
             hm.rgb = mix(hm.rgb, hm.rgb * vec3(0.35, 0.4, 0.7), night * 0.8);             // Schlaf: im Dunkeln
             hm.rgb += hm.rgb * 0.25 * uFlash;

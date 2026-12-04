@@ -131,8 +131,8 @@ def grid(out_path: str, path: str, cols: int, rows: int, cell: int, split: int =
 def punch_holes(rgb: np.ndarray, alpha: np.ndarray, black: int = 9, min_area: int = 70) -> np.ndarray:
     """Gefüllte Silhouette nachbessern: eingeschlossene Flächen in reinem Schwarz (Donutloch, Lücke zwischen
     Kirschstielen, Blick durchs Golfcart) werden wieder durchsichtig, und ein dunkler Leuchtsaum am Rand läuft weich
-    aus statt als schwarzer Hof stehen zu bleiben. Dunkle Teile der Figur (Fell, Schatten) sind nie reines Schwarz
-    und bleiben."""
+    aus statt als schwarzer Hof stehen zu bleiben (rgb wird dort aufgehellt, also an Ort und Stelle geändert). Dunkle
+    Teile der Figur (Fell, Schatten) sind nie reines Schwarz und bleiben."""
     lum = rgb.astype(int).max(axis=2)
     lab, n = ndimage.label(lum <= black)
     if n:
@@ -142,10 +142,19 @@ def punch_holes(rgb: np.ndarray, alpha: np.ndarray, black: int = 9, min_area: in
         bg = np.zeros_like(lum, dtype=bool)
     bg |= alpha < 16
     near = ndimage.binary_dilation(bg, iterations=7) & ~bg
-    ramp = np.clip((lum - black) / 34.0, 0.0, 1.0)
+    # breiter, sehr dunkler Leuchthof: alles fast Schwarze, das am Hintergrund hängt, läuft ebenfalls weich aus
+    dl, dn = ndimage.label((lum < 26) | bg)
+    if dn:
+        ids = np.unique(dl[bg])
+        near |= np.isin(dl, ids[ids > 0]) & ~bg
+    ramp = np.clip((lum - black) / 70.0, 0.0, 1.0)
     out = alpha.astype(np.float32) / 255.0
     out[bg] = 0.0
     out[near] = np.minimum(out[near], ramp[near])
+    # Leuchtsaum auf Schwarz zurückrechnen: halb durchsichtig in voller Farbe statt deckend und dunkel (sonst ein
+    # dunkler Hof auf hellem Grund)
+    k = np.clip(out[near], 0.3, 1.0)[:, None]
+    rgb[near] = np.clip(rgb[near] / k, 0, 255).astype(rgb.dtype)
     out = np.minimum(out, ndimage.gaussian_filter(np.where(bg, 0.0, 1.0).astype(np.float32), 0.7) * 1.6)
     return (np.clip(out, 0.0, 1.0) * 255).astype(np.uint8)
 
@@ -195,8 +204,8 @@ def cut_sheet(out_path: str, path: str, cols: int, rows: int, cw: int, ch: int, 
     """Bogen in gleich große Zellen schneiden, Zielzelle cw x ch (auch rechteckig). trim=0: der ganze Zellenausschnitt
     wird nur skaliert (gleiche Lage/Größe in allen Zellen, z. B. ein Kopf in vielen Gesten); trim=1: Inhalt freistellen
     und zentriert einpassen (Masken, Teile). mode "fill" = gefüllte Silhouette (Köpfe, Masken), "fillh" = dasselbe,
-    aber eingeschlossenes reines Schwarz wird wieder durchsichtig, "glow" = Alpha aus der Helligkeit (Neonteile mit
-    Lücken)."""
+    aber eingeschlossenes reines Schwarz wird wieder durchsichtig, "soft" = fester Kern deckt, ein Leuchthof drumherum
+    läuft weich aus (Kostüme), "glow" = Alpha aus der Helligkeit (Neonteile mit Lücken)."""
     surf = pygame.image.load(path).convert_alpha()
     W, H = surf.get_size()
     sw, sh = W / cols, H / rows
@@ -209,6 +218,16 @@ def cut_sheet(out_path: str, path: str, cols: int, rows: int, cw: int, ch: int, 
                 alpha = fill_alpha(rgb)
                 if mode == "fillh":                 # Lücken in reinem Schwarz (zwischen Zügel und Hals) wieder öffnen
                     alpha = punch_holes(rgb, alpha, min_area=40)
+            elif mode == "soft":                    # Teil mit Leuchthof: der feste Kern deckt, der Hof läuft weich aus
+                rgb = pygame.surfarray.array3d(sub).transpose(1, 0, 2).copy()
+                lum = rgb.astype(int).max(axis=2)
+                solid = ndimage.binary_fill_holes(ndimage.binary_closing(lum > 66, iterations=5))
+                solid = ndimage.binary_opening(solid, iterations=1)
+                glow = np.clip((lum - 30) / 45.0, 0.0, 1.0) * 0.9
+                al = np.maximum(ndimage.gaussian_filter(solid.astype(np.float32), 0.9), np.where(solid, 1.0, glow))
+                k = np.clip(al, 0.6, 1.0)[:, :, None]
+                rgb = np.where(solid[:, :, None], rgb, np.clip(rgb / k, 0, 255)).astype(np.uint8)
+                alpha = (np.clip(al, 0.0, 1.0) * 255).astype(np.uint8)
             else:
                 rgb, alpha = derive_alpha(sub, connected=False)
             if trim:

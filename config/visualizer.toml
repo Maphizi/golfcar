@@ -240,13 +240,14 @@ render_scale = 0.6
 center = [0.5, 0.5]        # Mitte der Schüssel (Anteile, y von unten)
 radius = 0.29              # Schüsselrand in Bildhöhen (am echten Bild einmessen)
 squash = 0.93              # Stauchung der Schüssel-Ellipse (Höhe/Breite)
+auto_crew = [150, 300]     # s zwischen den Crew-Karussells (nur mit Crew-Bögen)
 
 [scenes.unicorn]
 shader = "unicorn"
 controller = "unicorn"     # Das Einhorn (Regenbogen-Taste 4)
 render_scale = 0.6
 frame = [0.5, 0.56, 0.34]  # Einhorn auf der Bühne: x, y Mitte, Breite
-mask_fit = [0.0, 0.3, 0.6] # Kostüm über dem Kopf: dx, dy, Größe (Kopf-Einheiten -1..1)
+mask_fit = [-0.08, 0.5, 0.52] # Kostüm über dem Kopf: dx, dy, Größe (Kopf-Einheiten -1..1)
 mouth = [0.0, -0.3]        # Maul für den Regenbogenrülpser (Kopf-Einheiten)
 eyes_fit = [0.0, 0.05, 0.45]   # Brillen: dx, dy, Größe (Kopf-Einheiten)
 face_fit = [0.0, 0.0, 0.8]     # Clown, Wrestler, Astronaut: dx, dy, Größe
@@ -254,6 +255,7 @@ horn = [0.0, 0.9]              # Horn (Kopf-Einheiten): bleibt gold, Ursprung de
 balloons = [0.17, 0.83, 0.2, 0.05]  # Spektrum-Ballons: x links, x rechts, y, Grundgröße
 garland = [0.9, 0.05]          # Lichterkette: Höhe, Durchhang ([0, 0] = aus, wenn das Bild eine eigene hat)
 auto_event = [20, 40]          # s zwischen den Einlagen
+crew_fit = [0.12, -0.06, 0.5]   # Gesicht der Crew auf dem Einhorn: dx, dy, halbe Breite (Kopf-Einheiten)
 
 [scenes.candyslots]
 shader = "slots"
@@ -265,8 +267,8 @@ area = [0.15, 0.08, 0.85, 0.9]   # Walzenfläche = Schwarzfläche des Rahmens (x
 shader = "cloudmeadow"
 controller = "cloudmeadow" # Wolkenwiese (Regenbogen-Taste 6)
 render_scale = 0.6
-horizon = 0.5              # Kante der Wolke / Horizont (y von unten)
-blanket = [0.5, 0.2, 0.3]  # Picknickdecke: x, y Mitte, Breite (dort sitzt später die Crew)
+horizon = 0.51             # Kante der Wolke / Horizont (y von unten)
+blanket = [0.5, 0.19, 0.44] # Picknickdecke: x, y Mitte, Breite (dort sitzt die Crew)
 cycle_minutes = 3          # Minuten je Tageszeit
 # Am echten Bild einmessen (ohne Angabe schätzt die Szene aus horizon und blanket):
 # rainbow = [0.5, 0.38, 0.5]   # Regenbogen: Mitte x, y, Radius
@@ -274,6 +276,8 @@ cycle_minutes = 3          # Minuten je Tageszeit
 # moon = [0.82, 0.82]
 # sheep_y = 0.35               # Fußlinie des Schafs hinter der Decke
 # sheep_right = true           # Blickrichtung von Schaf und Vogel im Bogen
+crew_size = 0.3            # Höhe der Crew-Figuren in Bildhöhen
+crew_seats = [[-0.3, 0.035, 0.94], [0.02, 0.0, 1.0], [0.31, 0.045, 0.9]]  # Plätze auf der Decke: dx (Deckenbreiten), dy, Größe
 # bird_right = true
 
 [scenes.greyland]
@@ -286,6 +290,10 @@ thief_y = 0.07             # Fußpunkt des Farbdiebs
 funnel_up = [0.45, 0.93]   # Trichter des Staubsaugers in Zelle 3 (x -1..1, y 0..1 der Zelle), am echten Bogen einmessen
 funnel_front = [0.0, 0.55] # Trichter in Zelle 4
 hero_y = 0.2               # Fußlinie des Einhorns (ENTER)
+crew_spots = [[0.34, 0.08], [0.5, 0.1], [0.66, 0.08]]  # Dorfbewohner (Crew): x, Fußlinie
+crew_size = 0.34           # Höhe der Dorfbewohner in Bildhöhen
+poster_spots = [[0.2, 0.6], [0.8, 0.56]]  # Vermisstenzettel: x, y Mitte
+poster_size = 0.3          # Höhe der Zettel in Bildhöhen
 
 # ── Startbildschirm (Modus boot) ──────────────────────────────────────────────
 [scenes.splash]
