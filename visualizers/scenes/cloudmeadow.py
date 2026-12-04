@@ -13,8 +13,13 @@ Hummel, Vögel, ein Drachen steigt bei Wind (LINKS/RECHTS = Wind: Wolken, Ballon
 Heißluftballon, Zeppelin, Papierflieger und Wolken mit Gesicht durch den Himmel, nachts selten das Einhorn
 (assets/rainbow/hero_unicorn.png, 8x1 à 256, Galopp) mit Regenbogenschweif. ENTER = ein zweiter Regenbogen wächst von
 links nach rechts, SPACE/BACKSPACE = Blick in den Himmel und zurück. Kein Blitz, kein Stroboskop: alles weich.
-Die Picknickdecke (blanket) bleibt frei, dort sitzt später die Crew.
-Test: python -m visualizers.engine cloudmeadow --test-signal --demo   (KITT_MEADOW_DAY=3 hält die Tageszeit fest)
+Auf der Picknickdecke (blanket) sitzt die Crew (visualizers/engine/crew.py, Bogen crew_body.png): zwei bis drei
+Kumpels (Spalte 2 = sitzt) wippen im Beat, bekommen das Licht der Tageszeit und nachts warmen Laternenschein, die
+Besetzung wechselt alle paar Minuten (einer steht auf und winkt, ein anderer setzt sich dazu). Drop = alle springen auf
+und jubeln, ENTER = alle winken, OBEN = einer jubelt. Selten reitet einer auf dem Hüpf-Einhorn (Spalte 3) im Takt quer
+über die Wiese. Ohne Crew-Bögen (oder KITT_NO_CREW=1) bleibt die Decke leer.
+Test: python -m visualizers.engine cloudmeadow --test-signal --demo   (KITT_MEADOW_DAY=3 hält die Tageszeit fest;
+      KITT_MEADOW_EVENT=crew|drop|enter|up|swap löst nach KITT_MEADOW_AT 3 s den Ausritt bzw. die Taste aus)
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ import numpy as np
 import pygame
 
 from visualizers.engine import blobs, images
+from visualizers.engine import crew as crewlib
 
 from launcher import wled
 
@@ -60,6 +66,16 @@ WIND_SECONDS = 7.0                    # so lange hält der Knüppel-Wind
 BOW2_GROW, BOW2_HOLD, BOW2_FADE = 6.0, 14.0, 6.0
 HOP_SECONDS, HOP_REST = 0.75, 0.3
 GLOW_DECAY = 9.0                      # Regenbogen-Aufheller nach dem Drop klingt ab
+# Crew: Picknickgäste auf der Decke und der Ausritt auf dem Hüpf-Einhorn (uC0..3 / uCP0..3 im Shader)
+N_CREW = 4                            # höchstens drei Gäste und ein Reiter gleichzeitig
+CREW_SEATS = [[-0.3, 0.035, 0.94], [0.02, 0.0, 1.0], [0.31, 0.045, 0.9]]   # Plätze: dx (Deckenbreiten), dy (Bildhöhen), Größe
+CREW_SIZE = 0.3                       # Zellenhöhe einer Figur auf der Decke in Bildhöhen
+CREW_SWAP = (60.0, 150.0)             # so oft wechselt ein Gast
+CREW_COME, CREW_LEAVE = 2.4, 2.8      # Sekunden: kommen (winkt, setzt sich) und gehen (steht auf, winkt, blendet aus)
+CREW_CHEER, CREW_WAVE, CREW_ONE = 4.0, 3.0, 2.5   # Jubel beim Drop, Winken bei ENTER, einer jubelt bei OBEN
+CREW_RIDE_EVERY = (120.0, 240.0)      # Ausritt auf dem Hüpf-Einhorn
+CREW_RIDE_SIZE = 0.15                 # Zellenhöhe des Reiters am Horizont
+CREW_RIDE_HOP, CREW_RIDE_REST, CREW_RIDE_STEP = 0.5, 0.22, 0.085
 
 
 def _smooth(a: float, b: float, x: float) -> float:
@@ -131,6 +147,15 @@ class Traveller:
             self.dur, self.size, self.bob = rng.uniform(70.0, 100.0), 0.085, 0.012
         else:
             self.dur, self.size, self.bob = rng.uniform(50.0, 75.0), 0.085, 0.018
+
+
+class Guest:
+    """Ein Picknickgast auf der Decke: kommt (winkt, setzt sich), sitzt, geht (steht auf, winkt, blendet aus)."""
+    __slots__ = ("m", "seat", "state", "t0", "phase", "cheer_until")
+
+    def __init__(self, member, seat: int, now: float, phase: float):
+        self.m, self.seat, self.state, self.t0, self.phase = member, seat, "come", now, phase
+        self.cheer_until = 0.0
 
 
 class Controller:
@@ -237,6 +262,34 @@ class Controller:
         self.demo_next = now + 2.5
         self.demo_seq = ["balloons", "sheep", "bow2", "right", "look", "drop", "left", "back", "unicorn", "balloons"]
         self.demo_i = 0
+        # ---- Crew: Gäste auf der Decke, Ausritt
+        self.crew = crewlib.load()
+        self.crew_tex = self.crew.body if self.crew.with_body else None
+        self.crew_size = float(scene_cfg.get("crew_size", CREW_SIZE))
+        seats = scene_cfg.get("crew_seats", CREW_SEATS)
+        self.crew_seats = [tuple(float(v) for v in (list(st) + [1.0])[:3]) for st in seats][:N_CREW - 1]
+        self.crew_ride_y = float(scene_cfg.get("crew_ride_y", min(self.horizon - 0.035, self.sheep_y + 0.035)))
+        self.crew_ride_right = bool(scene_cfg.get("crew_ride_right", True))            # schaut der Reiter im Bogen nach rechts?
+        self.guests: list[Guest] = []
+        self.guest_want = 0
+        self.guest_next = now + 1.5                                                    # der erste Gast kommt gleich
+        self.guest_swap_at = now + self.rng.uniform(*CREW_SWAP) * (0.12 if demo else 1.0)
+        self.guest_left = None                                                         # wer zuletzt gegangen ist
+        self.crew_cheer_until = 0.0
+        self.crew_wave_until = 0.0
+        self.rider: dict | None = None
+        self.ride_at = now + self.rng.uniform(*CREW_RIDE_EVERY) * (0.1 if demo else 0.6)
+        self.say_later: tuple[float, str, tuple] | None = None
+        self.label_col = (255, 235, 245)
+        if self.crew_tex is not None and self.crew_seats:
+            self.guest_want = min(len(self.crew_seats), max(1, len(self.crew.with_body) - 1), self.rng.randint(2, 3))
+            self.demo_seq = self.demo_seq + ["crew"]
+        self.test_event = os.environ.get("KITT_MEADOW_EVENT", "").strip().lower()
+        try:
+            self.test_at = now + float(os.environ.get("KITT_MEADOW_AT", "3"))
+        except ValueError:
+            self.test_at = now + 3.0
+        log.info("Crew auf der Wiese: %s", ", ".join(m.name for m in self.crew.with_body) if self.crew_tex is not None else "keine")
         log.info("Wolkenwiese: Tageszeiten %s, Figuren %s, Einhorn %s, Maske Himmel %.0f %% Gras %.0f %%, Start %s",
                  " ".join(f"{n}:{'ok' if loaded[i] is not None else 'fehlt'}" for i, n in enumerate(DAY_FILES)),
                  "ok" if self.things is not None else "fehlt", "ok" if self.hero is not None else "fehlt",
@@ -266,8 +319,132 @@ class Controller:
         w[b] += mix
         return a, b, mix, w
 
-    def _say(self, text: str) -> None:
-        self.label, self.label_t0 = text, time.monotonic()
+    def _say(self, text: str, color: tuple = (255, 235, 245)) -> None:
+        self.label, self.label_t0, self.label_col = text, time.monotonic(), color
+
+    # -- Crew --------------------------------------------------------------
+    def _guest_come(self, now: float, seat: int) -> None:
+        seated = [g.m for g in self.guests]
+        riding = [self.rider["m"]] if self.rider else []
+        m = self.crew.pick(self.rng, avoid=seated + riding + ([self.guest_left] if self.guest_left else []), body=True)
+        if m is None or m in seated:
+            m = self.guest_left if (self.guest_left is not None and self.guest_left not in seated) else None
+        if m is None:
+            return
+        back = m is self.guest_left
+        self.guests.append(Guest(m, seat, now, self.rng.uniform(0.0, 6.28)))
+        self._say(f"{m.name} IST WIEDER DA" if back else f"{m.name} SETZT SICH DAZU", m.color)
+        if m.line and self.rng.random() < 0.6:
+            self.say_later = (now + 4.0, f"{m.name} {m.line.upper()}", m.color)
+        log.info("%s setzt sich auf die Decke (Platz %d)", m.name, seat)
+
+    def crew_swap(self) -> None:
+        """Ein Gast steht auf, winkt und geht; sein Platz wird danach neu besetzt."""
+        now = time.monotonic()
+        sitting = [g for g in self.guests if g.state == "sit"]
+        if not sitting or any(g.state == "leave" for g in self.guests):
+            return
+        g = self.rng.choice(sitting)
+        g.state, g.t0 = "leave", now
+        self._say(f"{g.m.name} MUSS MAL KURZ WEG", g.m.color)
+        log.info("%s steht auf", g.m.name)
+
+    def crew_ride(self, auto: bool = False) -> None:
+        """Ein Crew-Mitglied hüpft auf dem Hüpf-Einhorn quer über die Wiese."""
+        now = time.monotonic()
+        if self.crew_tex is None or self.rider is not None:
+            return
+        m = self.crew.pick(self.rng, avoid=[g.m for g in self.guests], body=True)
+        if m is None:
+            return
+        d = self.rng.choice((-1.0, 1.0))
+        self.rider = {"m": m, "dir": d, "x": -0.07 if d > 0 else 1.07, "hop_t0": None, "from": 0.0, "rest": now, "t0": now}
+        self.ride_at = now + self.rng.uniform(*CREW_RIDE_EVERY)
+        self._say(f"{m.name} REITET AUS", m.color)
+        log.info("%s reitet aus%s", m.name, " (von selbst)" if auto else "")
+
+    def _crew_tick(self, now: float, dt: float, live: float, new_beat: bool, night: float):
+        """Zustand der Gäste und des Reiters -> Listen für uC0..3 / uCP0..3 (von hinten nach vorn sortiert)."""
+        out = []
+        if self.crew_tex is None:
+            return out
+        if self.say_later is not None and now >= self.say_later[0]:
+            self._say(self.say_later[1], self.say_later[2])
+            self.say_later = None
+        bx, by, bw = self.blanket
+        # ---- Besetzung: Plätze füllen, ab und zu wechselt einer
+        free = [i for i in range(len(self.crew_seats)) if all(g.seat != i for g in self.guests)]
+        if len(self.guests) < self.guest_want and free and now >= self.guest_next:
+            self._guest_come(now, self.rng.choice(free))
+            self.guest_next = now + self.rng.uniform(1.6, 3.0)
+        if now >= self.guest_swap_at:
+            self.crew_swap()
+            self.guest_swap_at = now + self.rng.uniform(*CREW_SWAP) * (0.12 if self.demo else 1.0)
+        cheer_all = now < self.crew_cheer_until
+        wave_all = now < self.crew_wave_until
+        keep = []
+        for g in self.guests:
+            age = now - g.t0
+            dx, dy, sc = self.crew_seats[g.seat]
+            x, y, h = bx + dx * bw, by + dy, self.crew_size * sc
+            col, alpha, hop, tilt = crewlib.B_SIT, 1.0, 0.0, 0.0
+            if g.state == "come":
+                alpha = min(1.0, age / 0.8)
+                col = crewlib.B_WAVE if age < CREW_COME - 0.6 else crewlib.B_SIT
+                tilt = 0.05 * math.sin(age * 5.0)
+                if age >= CREW_COME:
+                    g.state = "sit"
+            elif g.state == "leave":
+                col = crewlib.B_WAVE
+                tilt = 0.06 * math.sin(age * 5.0)
+                alpha = min(1.0, max(0.0, (CREW_LEAVE - age) / 1.0))
+                if age >= CREW_LEAVE:
+                    self.guest_left = g.m
+                    self.guest_next = now + self.rng.uniform(2.0, 5.0)
+                    continue
+            if g.state == "sit":
+                if cheer_all or now < g.cheer_until:                  # aufspringen und jubeln, kleine Hüpfer
+                    col = crewlib.B_CHEER
+                    hop = 0.035 * abs(math.sin((now * 5.2) + g.phase))
+                    tilt = 0.05 * math.sin(now * 5.2 + g.phase)
+                elif wave_all:
+                    col = crewlib.B_WAVE
+                    tilt = 0.06 * math.sin(now * 4.5 + g.phase)
+                else:                                                   # sitzt: wippt sanft im Beat, bei Stille ruhig
+                    tilt = (0.012 + 0.03 * live * min(1.0, self.energy * 2.5)) * math.sin(self.sway_t * 1.6 + g.phase)
+                    h *= 1.0 + 0.03 * self.beat_pulse * live
+            keep.append(g)
+            out.append(((x, y, float(g.m.body(col)), h), (tilt, 1.0, alpha, hop)))
+        self.guests = keep
+        # ---- Ausritt: jeder Hüpfer beginnt auf einem Beat (oder nach kurzer Pause), wie beim Schaf
+        if now >= self.ride_at:
+            if night < 0.6 or self.demo:
+                self.crew_ride(auto=True)
+            else:
+                self.ride_at = now + 20.0
+        r = self.rider
+        if r is not None:
+            hop, tilt = 0.0, 0.0
+            if r["hop_t0"] is None:
+                waited = now - r["rest"]
+                if waited >= 0.0 and (new_beat or waited > 0.5):
+                    r["hop_t0"], r["from"] = now, r["x"]
+            if r["hop_t0"] is not None:
+                hp = (now - r["hop_t0"]) / CREW_RIDE_HOP
+                if hp >= 1.0:
+                    r["x"] = r["from"] + CREW_RIDE_STEP * r["dir"]
+                    r["hop_t0"], r["rest"] = None, now + CREW_RIDE_REST
+                else:
+                    r["x"] = r["from"] + CREW_RIDE_STEP * r["dir"] * hp
+                    hop = 0.045 * math.sin(math.pi * hp)
+                    tilt = -0.16 * math.cos(math.pi * hp) * r["dir"]
+            if not -0.1 < r["x"] < 1.1:
+                self.rider = None
+            else:
+                flip = r["dir"] * (1.0 if self.crew_ride_right else -1.0)
+                out.append(((r["x"], self.crew_ride_y, float(r["m"].body(crewlib.B_RIDE)), CREW_RIDE_SIZE), (tilt, flip, 1.0, hop)))
+        out.sort(key=lambda e: -e[0][1])                                # hinten (weiter oben) zuerst
+        return out[:N_CREW]
 
     def _led_event(self, profile: str, back_at: float) -> None:
         wled.apply_mode_async(profile)
@@ -289,6 +466,9 @@ class Controller:
         if not auto:
             self.burst_t0 = now
             self._say("LUFTBALLONS")
+            sitting = [g for g in self.guests if g.state == "sit"]
+            if sitting:                                                  # einer der Gäste jubelt den Ballons nach
+                self.rng.choice(sitting).cheer_until = now + CREW_ONE
         if made >= 3:
             self._led_event("cloudmeadow_balloons", now + 5.0)
         log.info("%d Ballons steigen auf%s", made, " (von selbst)" if auto else "")
@@ -322,6 +502,7 @@ class Controller:
             return
         self.bow2_t0 = now
         self.burst_t0 = now
+        self.crew_wave_until = now + CREW_WAVE                           # die Gäste winken dem Regenbogen
         self._say("DOPPELTER REGENBOGEN")
         self._led_event("cloudmeadow_rainbow", now + 6.0)
         log.info("Zweiter Regenbogen wächst")
@@ -339,6 +520,7 @@ class Controller:
     def _drop(self, now: float) -> None:
         self.glow = 1.0
         self.burst_t0 = now
+        self.crew_cheer_until = now + CREW_CHEER                         # alle Gäste springen auf und jubeln
         self.launch_balloons(N_BALLOONS, auto=True)
         if self._weights()[3][3] > 0.6:
             self.unicorn(auto=True)
@@ -368,6 +550,7 @@ class Controller:
         out["uThingTex"] = (self.things if self.things is not None else self.blank, 1)
         out["uHeroTex"] = (self.hero if self.hero is not None else self.blank, 1)
         out["uMaskTex"] = (self.mask, 1)
+        out["uCrewTex"] = (self.crew_tex if self.crew_tex is not None else self.blank, 1)
         return out
 
     def led_state(self) -> dict:
@@ -383,8 +566,9 @@ class Controller:
                  "uDay2Size", "uDay3Size", "uThingSize", "uHeroSize", "uMaskSize", "uSeed", "uHorizon", "uBlanket", "uDayA",
                  "uDayB", "uDayMix", "uAmb", "uCloudCol", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive", "uBeatPulse",
                  "uBow", "uBowGeo", "uBow2", "uWind", "uCloudT", "uSwayT", "uSun", "uMoon", "uLook", "uShoot", "uUni", "uUniP",
-                 "uSprBox", "uGlow"]
+                 "uSprBox", "uGlow", "uCrewTex", "uCrewSize", "uCrewRows", "uCrewBox", "uCrewLamp"]
         names += [f"uS{i}" for i in range(N_SPR)] + [f"uSP{i}" for i in range(N_SPR)]
+        names += [f"uC{i}" for i in range(N_CREW)] + [f"uCP{i}" for i in range(N_CREW)]
         return tuple(names)
 
     def uniforms(self, t: float, f) -> dict:
@@ -461,8 +645,13 @@ class Controller:
             self.demo_i += 1
             {"balloons": self.launch_balloons, "sheep": self.sheep, "bow2": self.second_rainbow, "left": lambda: self.gust(-1.0),
              "right": lambda: self.gust(1.0), "look": lambda: setattr(self, "look_target", 1.0),
-             "back": lambda: setattr(self, "look_target", 0.0), "drop": lambda: self._drop(now), "unicorn": self.unicorn}[pick]()
+             "back": lambda: setattr(self, "look_target", 0.0), "drop": lambda: self._drop(now), "unicorn": self.unicorn,
+             "crew": self.crew_ride}[pick]()
             self.demo_next = now + 3.0
+        if self.test_event and now >= self.test_at:                          # KITT_MEADOW_EVENT: einmal auslösen
+            ev, self.test_event = self.test_event, ""
+            {"crew": self.crew_ride, "drop": lambda: self._drop(now), "enter": self.second_rainbow, "up": self.launch_balloons,
+             "swap": self.crew_swap}.get(ev, lambda: log.warning("KITT_MEADOW_EVENT=%s unbekannt", ev))()
         spr = [(0.0, -9.0, 0.0, 0.0)] * N_SPR
         par = [(0.0, 1.0, 0.0, 0.0)] * N_SPR
         # ---- Himmelsgäste (hinter Baum und Wegweiser): Heißluftballon, Zeppelin, Papierflieger, Wolken mit Gesicht
@@ -617,6 +806,13 @@ class Controller:
             if s[3] > 0.0:
                 m = s[3] * 1.5
                 box = [min(box[0], s[0] - m), min(box[1], s[1] - m), max(box[2], s[0] + m), max(box[3], s[1] + m)]
+        # ---- Crew: Gäste auf der Decke, Reiter; eigenes Hüllrechteck
+        crew_spr = self._crew_tick(now, dt, live, new_beat, night)
+        cbox = [9.0, 9.0, -9.0, -9.0]
+        for (cx, cy, _, ch), (_, _, _, hop) in crew_spr:
+            hw = ch * 0.8 / (16.0 / 9.0)                                      # großzügig: Neigung und schmale Schirme
+            cbox = [min(cbox[0], cx - hw), min(cbox[1], cy - 0.14 * ch), max(cbox[2], cx + hw), max(cbox[3], cy + hop + 1.2 * ch)]
+        lamp = min(1.0, sum(p[2] for s_, p in crew_spr if s_[1] < self.blanket_top) / 2.0) if crew_spr else 0.0
         amb = tuple(sum(w[i] * AMBIENT[i][c] for i in range(4)) for c in range(3))
         wd = max(1e-3, w[0] + w[1] + w[2])
         sun = tuple(sum(w[i] * self.suns[i][c] for i in range(3)) / wd for c in range(2))   # die Sonne wandert mit der Tageszeit
@@ -632,7 +828,13 @@ class Controller:
             "uSwayT": self.sway_t % 1000.0, "uSun": sun, "uMoon": self.moon, "uLook": self.look, "uShoot": shoot,
             "uUni": uni, "uUniP": (self.unicorn_y[0], self.unicorn_y[1], ut if 0.0 <= ut < UNICORN_SECONDS else -1.0, UNICORN_SECONDS),
             "uSprBox": tuple(box), "uGlow": self.glow,
+            "uCrewSize": size(self.crew_tex), "uCrewRows": float(self.crew.rows), "uCrewBox": tuple(cbox),
+            "uCrewLamp": (self.blanket[0], self.blanket[1] + 0.06, lamp),
         }
+        for i in range(N_CREW):
+            sp_, pp_ = crew_spr[i] if i < len(crew_spr) else ((0.0, -9.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0))
+            out[f"uC{i}"] = sp_
+            out[f"uCP{i}"] = pp_
         for i, img in enumerate(self.plates):
             out[f"uDay{i}Size"] = size(img)
         for i in range(N_SPR):
@@ -651,5 +853,5 @@ class Controller:
         lt = now - self.label_t0
         if lt < 3.0:
             a = min(1.0, lt / 0.5) * min(1.0, (3.0 - lt) / 1.2)
-            out.append((self.label, 0.026, 0.5, 0.905, (255, 235, 245), 0.7 * a))
+            out.append((self.label, 0.026, 0.5, 0.905, self.label_col, 0.7 * a))
         return out

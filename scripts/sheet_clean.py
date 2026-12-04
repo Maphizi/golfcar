@@ -10,7 +10,14 @@ gleich großen Zellen, den `trip_assets.py slice/grid/cut` wie gewohnt schneidet
   - weißer Grund: die Kästen werden gesucht (Stege = Zeilen/Spalten, die fast ganz weiß sind) und einzeln umgesetzt
   - schwarzer Grund: Linien an den Zellgrenzen (dünne Spalten/Zeilen, die fast durchgehend hell sind) werden gelöscht
 SPALTEN/REIHEN = was im Rohbild ist, BEHALTEN = so viele Reihen von oben bleiben (Standard alle).
+  - dunkelgraue Felder statt Schwarz werden auf Schwarz gezogen, Zierrahmen um die Zellen entfernt
 line: einzelne waagerechte Störzeilen in einem Vollbild (Naht des Generators) aus den Nachbarzeilen auffüllen.
+
+    .venv/bin/python scripts/sheet_clean.py objects EIN.png AUS.png SPALTEN REIHEN
+    .venv/bin/python scripts/sheet_clean.py retile  EIN.png AUS.png SPALTEN REIHEN ZIELSPALTEN ZIELREIHEN
+objects: Bogen mit falschem Raster (z. B. 7 Spalten statt 8, Teile zwischen den Reihen): Linien löschen, die
+SPALTEN x REIHEN größten Objekte suchen und in Lesereihenfolge in ein sauberes Raster setzen.
+retile: gesäuberten Bogen SPALTEN x REIHEN zellenweise in ein anderes Raster umsetzen (die ersten Zellen, z. B. 5x2 -> 8x1).
 """
 from __future__ import annotations
 
@@ -44,6 +51,115 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
+def _black_level(a: np.ndarray) -> None:
+    """Dunkelgraue Felder (der Generator malt den Grund gern als #1c1c1c) auf reines Schwarz ziehen."""
+    ai = a.astype(int)
+    lum, lo = ai.max(axis=2), ai.min(axis=2)
+    hist = np.bincount(lum.ravel(), minlength=256)[:70]
+    mode = int(hist.argmax())
+    if mode > 10 and hist[max(0, mode - 3):mode + 4].sum() > 0.2 * lum.size:
+        a[(lum <= mode + 9) & (lum - lo < 14)] = 0
+    a[a.max(axis=2) < 14] = 0
+
+
+def _thin_lines(a: np.ndarray) -> None:
+    """Dünne durchgehende Linien irgendwo im Bogen löschen, aber nur dort, wo ober- und unterhalb (bzw. links und
+    rechts) Schwarz ist: ein Objekt, durch das die Linie läuft, bleibt heil."""
+    lum = a.astype(int).max(axis=2)
+    H, W = lum.shape
+    lit = lum > 18
+    g = 5
+    for y in np.where(lit.mean(axis=1) > 0.5)[0]:
+        up, dn = lum[max(0, y - g)], lum[min(H - 1, y + g)]
+        a[y, (up < 18) & (dn < 18)] = 0
+    for x in np.where(lit.mean(axis=0) > 0.5)[0]:
+        le, ri = lum[:, max(0, x - g)], lum[:, min(W - 1, x + g)]
+        a[(le < 18) & (ri < 18), x] = 0
+
+
+def _frames(a: np.ndarray, cols: int, rows: int) -> None:
+    """Zierrahmen je Zelle entfernen: ein Teil, das fast die ganze Zelle umspannt, aber kaum Fläche hat."""
+    H, W = a.shape[:2]
+    for r in range(rows):
+        for c in range(cols):
+            y0, y1, x0, x1 = round(r * H / rows), round((r + 1) * H / rows), round(c * W / cols), round((c + 1) * W / cols)
+            cell = a[y0:y1, x0:x1]
+            _thin_lines(cell)
+            lab, n = ndimage.label(cell.max(axis=2) > 18)
+            for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+                h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+                if h > 0.78 * (y1 - y0) and w > 0.78 * (x1 - x0) and (lab[sl] == i).mean() < 0.3:
+                    cell[lab == i] = 0
+            # Rahmenreste (blass, in Stücken): liegt im Randstreifen noch etwas, bleibt nur das Feld um die hellen Teile
+            lum = cell.astype(int).max(axis=2)
+            by, bx = max(2, int(0.07 * (y1 - y0))), max(2, int(0.07 * (x1 - x0)))
+            edge = np.ones_like(lum, dtype=bool)
+            edge[by:-by, bx:-bx] = False
+            if (lum[edge] > 18).mean() > 0.002:
+                ys, xs = np.where(ndimage.binary_opening(lum > 70, iterations=2))
+                if len(ys):
+                    my, mx = int(0.05 * (y1 - y0)), int(0.05 * (x1 - x0))
+                    keep = np.zeros_like(edge)
+                    keep[max(0, ys.min() - my):ys.max() + my + 1, max(0, xs.min() - mx):xs.max() + mx + 1] = True
+                    cell[~keep] = 0
+
+
+def objects(src: str, dst: str, cols: int, rows: int) -> None:
+    a = _load(src)
+    _black_level(a)
+    for _ in range(2):
+        _thin_lines(a)
+    m = ndimage.binary_closing(a.max(axis=2) > 26, iterations=2)
+    lab, n = ndimage.label(m)
+    sls = ndimage.find_objects(lab)
+    area = ndimage.sum(m, lab, index=np.arange(1, n + 1))
+    best = list(np.argsort(area)[::-1][:cols * rows])
+    if len(best) < cols * rows:
+        raise SystemExit(f"{src}: nur {len(best)} Objekte gefunden, erwartet {cols * rows}")
+    # zwei übereinander verschmolzene Objekte (Leuchtsaum berührt sich) an der dünnsten Stelle trennen
+    hs = sorted(sls[i][0].stop - sls[i][0].start for i in best)
+    med = hs[len(hs) // 2]
+    for i in list(best):
+        sl = sls[i]
+        h = sl[0].stop - sl[0].start
+        if h > 1.6 * med:
+            rows_lit = (lab[sl] == i + 1).sum(axis=1)
+            cut = sl[0].start + int(h * 0.3) + int(np.argmin(rows_lit[int(h * 0.3):int(h * 0.7)]))
+            n += 1
+            lab[cut:sl[0].stop, sl[1]][lab[cut:sl[0].stop, sl[1]] == i + 1] = n
+            lab[cut - 1:cut + 2, sl[1]] = 0
+            sls = ndimage.find_objects(lab)
+            best.remove(min(best, key=lambda k: area[k]))
+            best.append(n - 1)
+    best = sorted(best, key=lambda i: (sls[i][0].start + sls[i][0].stop) / 2)
+    order = []
+    for r in range(rows):                                # je Reihe die nächsten SPALTEN Objekte von oben, dann nach x
+        order += sorted(best[r * cols:(r + 1) * cols], key=lambda i: sls[i][1].start)
+    cw = max(sls[i][1].stop - sls[i][1].start for i in order) + 16
+    ch = max(sls[i][0].stop - sls[i][0].start for i in order) + 16
+    out = np.zeros((rows * ch, cols * cw, 3), dtype=np.uint8)
+    for k, i in enumerate(order):
+        sl = sls[i]
+        box = a[sl].copy()
+        box[ndimage.binary_dilation(lab[sl] == i + 1, iterations=6) == 0] = 0
+        oy, ox = k // cols * ch + (ch - box.shape[0]) // 2, k % cols * cw + (cw - box.shape[1]) // 2
+        out[oy:oy + box.shape[0], ox:ox + box.shape[1]] = box
+    _save(dst, out)
+    print(f"Objekte {dst}: {cols}x{rows} à {cw}x{ch}")
+
+
+def retile(src: str, dst: str, cols: int, rows: int, ocols: int, orows: int) -> None:
+    a = _load(src)
+    H, W = a.shape[:2]
+    cw, ch = W // cols, H // rows
+    out = np.zeros((orows * ch, ocols * cw, 3), dtype=np.uint8)
+    for k in range(min(cols * rows, ocols * orows)):
+        out[k // ocols * ch:(k // ocols + 1) * ch, k % ocols * cw:(k % ocols + 1) * cw] = \
+            a[k // cols * ch:(k // cols + 1) * ch, k % cols * cw:(k % cols + 1) * cw]
+    _save(dst, out)
+    print(f"Raster {dst}: {cols}x{rows} -> {ocols}x{orows}")
+
+
 def grid(src: str, dst: str, cols: int, rows: int, keep: int) -> None:
     a = _load(src)
     H, W = a.shape[:2]
@@ -71,8 +187,9 @@ def grid(src: str, dst: str, cols: int, rows: int, keep: int) -> None:
         _save(dst, out)
         print(f"Kästen {dst}: {cols}x{keep} à {cw}x{ch}")
         return
-    lum = ai.max(axis=2)
-    a[lum < 14] = 0
+    _black_level(a)
+    _thin_lines(a)
+    lum = a.astype(int).max(axis=2)
     band = 9
     for k in range(1, cols):                              # Linien an den Zellgrenzen
         x = round(k * W / cols)
@@ -84,6 +201,7 @@ def grid(src: str, dst: str, cols: int, rows: int, keep: int) -> None:
         for yy in range(max(0, y - band), min(H, y + band + 1)):
             if (lum[yy] > 18).mean() > 0.55:
                 a[max(0, yy - 1):yy + 2] = 0
+    _frames(a, cols, rows)
     ch = H // rows
     _save(dst, a[:keep * ch])
     print(f"Linien {dst}: {cols}x{keep}")
@@ -118,6 +236,10 @@ def main() -> int:
         grid(sys.argv[2], sys.argv[3], cols, rows, int(sys.argv[6]) if len(sys.argv) > 6 else rows)
     elif sys.argv[1] == "line":
         line(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "objects":
+        objects(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
+    elif sys.argv[1] == "retile":
+        retile(sys.argv[2], sys.argv[3], *[int(v) for v in sys.argv[4:8]])
     else:
         print(__doc__)
         return 2

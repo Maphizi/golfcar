@@ -12,6 +12,10 @@ Querlage `lat`: Verkehr (ride_traffic.png 8x2 à 192), Bahnrand (ride_side.png 8
 Schätze werden eingesammelt (Zähler STERNE), Hindernisse und Verkehr umritten: der Autopilot wählt die Spur
 (`_autopilot`), Knüppel links/rechts überstimmt ihn 4 s. Am Himmel fliegen Ballon, Wal und Zeppelin vorbei
 (ride_flyers.png 8x2 à 192).
+Die Crew (visualizers/engine/crew.py, crew_body.png 4 Spalten x Mitglieder à 256x384): alle `FANS_EVERY` s steht eine
+Gruppe von 1-3 Kumpels winkend/jubelnd am Bahnrand (`KIND_FAN`, Pose wechselt je Beat), etwa jedes vierte Fahrzeug im
+Verkehr ist ein Kumpel auf dem Hüpf-Einhorn (`KIND_CREWRIDE`), Ereignis DIE CREW STEHT SPALIER (jeder +1 Stern).
+Ohne Crew-Bögen (oder KITT_NO_CREW=1) läuft alles wie ohne Crew.
 Alle 70-120 s Ritt taucht die Bahn in eine Wolke (Wolkentor, `GATE_LEN`) und kommt im nächsten Wolkenreich heraus.
 Ereignisse alle 30-60 s (`EVENTS`): LOOPING (die Welt dreht sich einmal), DONUT-TOR (ride_donut.png, man fliegt durch
 das Loch), BONBONREGEN (candy_bits.png), STERNSCHNUPPEN (viele Sterne auf der Bahn), REGENBOGEN-BOOSTER und selten DER
@@ -19,7 +23,7 @@ FARBDIEB (ein Stück Bahn wird grau). Drop = Booster + Looping.
 Tasten: ENTER = losreiten bzw. Booster, Kippschalter (SPACE/BACKSPACE) = anhalten/weiter, LINKS/RECHTS = Spur,
 OBEN = Konfettikanone, UNTEN = Welt steht kopf (nochmal = zurück, sonst nach `FLIP_SECONDS`).
 Test: python -m visualizers.engine rainbowride --test-signal --demo; KITT_RIDE_EVENT=loop|donut|candy|stars|boost|thief|
-gate|confetti|flip|stumble löst nach KITT_RIDE_AT (3) s genau das aus, KITT_RIDE_REALM=0..5 = Startreich.
+gate|confetti|flip|stumble|crew|fans|crewride löst nach KITT_RIDE_AT (3) s genau das aus, KITT_RIDE_REALM=0..5 = Startreich.
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+from visualizers.engine import crew as crewlib
 from visualizers.engine import images
 
 from launcher import wled
@@ -51,9 +56,11 @@ GATE_LEN = 4.2                        # s Wolkentor (in der Mitte ist alles Wolk
 EVENT_EVERY = (30.0, 60.0)
 EVENTS = [("LOOPING", 4.0, "FESTHALTEN!", 1.0), ("DONUT-TOR", 6.0, "MITTEN DURCH", 1.0),
           ("BONBONREGEN", 12.0, "MUND AUF", 1.0), ("STERNSCHNUPPEN", 12.0, "WÜNSCH DIR WAS", 1.0),
-          ("REGENBOGEN-BOOSTER", 5.0, "HÜ!", 1.0), ("DER FARBDIEB", 12.0, "ER SAUGT DIE BAHN LEER", 0.4)]
-EV_LOOP, EV_DONUT, EV_CANDY, EV_STARS, EV_BOOST, EV_THIEF = range(6)
-EVENT_KEYS = {"loop": EV_LOOP, "donut": EV_DONUT, "candy": EV_CANDY, "stars": EV_STARS, "boost": EV_BOOST, "thief": EV_THIEF}
+          ("REGENBOGEN-BOOSTER", 5.0, "HÜ!", 1.0), ("DER FARBDIEB", 12.0, "ER SAUGT DIE BAHN LEER", 0.4),
+          ("DIE CREW STEHT SPALIER", 10.0, "ALLE DA. ALLE LAUT.", 0.8)]          # nur mit Crew (Gewicht sonst 0)
+EV_LOOP, EV_DONUT, EV_CANDY, EV_STARS, EV_BOOST, EV_THIEF, EV_CREW = range(7)
+EVENT_KEYS = {"loop": EV_LOOP, "donut": EV_DONUT, "candy": EV_CANDY, "stars": EV_STARS, "boost": EV_BOOST, "thief": EV_THIEF,
+              "crew": EV_CREW}
 # Strecke (Welteinheiten: Kamerahöhe über der Bahn = 1)
 V = 16.0                              # Einheiten je Sekunde bei Tempo 1
 ROAD_W = 1.35                         # halbe Bahnbreite
@@ -62,10 +69,19 @@ Z_SPAWN = 46.0                        # so weit vorne entstehen Sprites
 Z_FAR = 40.0                          # Vorausschau der Kurve (uCurve)
 Z_PASS = 2.3                          # hier ist das Einhorn: einsammeln / stolpern
 Z_GONE = 0.9
-N_SPR = 14                            # Sprites auf der Bahn im Shader (uSpr[i]), sortiert von fern nach nah
+N_SPR = 20                            # Sprites auf der Bahn im Shader (uSpr[i]), sortiert von fern nach nah
 MAX_SIDE, MAX_TRAFFIC, MAX_ITEMS = 5, 3, 5
 N_FLY = 4
-KIND_TRAFFIC, KIND_SIDE, KIND_ITEM, KIND_THIEF = range(4)
+KIND_TRAFFIC, KIND_SIDE, KIND_ITEM, KIND_THIEF, KIND_FAN, KIND_CREWRIDE = range(6)
+# Die Crew: Fans am Bahnrand, Kumpel auf dem Hüpf-Einhorn im Verkehr, Spalier
+FANS_EVERY = (20.0, 45.0)             # s zwischen zwei Fan-Gruppen am Bahnrand
+FAN_LAT = (0.6, 0.9)                  # Abstand der Fans vom Bahnrand (Welteinheiten)
+FAN_GAP = 1.9                         # Abstand der Fans einer Gruppe hintereinander
+CREW_TRAFFIC = 0.25                   # Anteil des Verkehrs, der ein Kumpel auf dem Hüpf-Einhorn ist
+SPALIER_GAP = 3.4                     # Abstand im Spalier (abwechselnd links/rechts)
+SPALIER_MAX = 12                      # so viele stehen höchstens Spalier (die Crew zweimal durch)
+CHEER_SECONDS = 1.8                   # Einblendung "<NAME> FEUERT AN"
+LINE_CHANCE = 0.35                    # so oft statt dessen die Eigenheit ("<NAME> <line>")
 LANE_SLOTS = (-1.0, -0.5, 0.0, 0.5, 1.0)
 MANUAL_SECONDS = 4.0
 AUTO_START = 4.0                      # s bis das Einhorn von selbst losreitet
@@ -100,12 +116,21 @@ class Sprite:
         self.v = 0.0                      # Eigentempo (Verkehr reitet mit)
         self.react_z = 12.0               # ab hier weicht der Autopilot aus
         self.passed = False
+        self.member = None                # Crew-Mitglied (Fan am Bahnrand, Kumpel im Verkehr)
+        self.spalier = False              # Fan steht im Spalier (jubelt durchgehend, +1 Stern)
 
     def treasure(self) -> bool:
         return self.kind == KIND_ITEM and self.cell < 8
 
     def threat(self) -> bool:
-        return self.kind == KIND_TRAFFIC or (self.kind == KIND_ITEM and self.cell >= 8)
+        return self.kind in (KIND_TRAFFIC, KIND_CREWRIDE) or (self.kind == KIND_ITEM and self.cell >= 8)
+
+    def name(self) -> str:
+        if self.kind == KIND_ITEM:
+            return OBSTACLE_NAMES[self.cell - 8] if self.cell >= 8 else TREASURE_NAMES[self.cell]
+        if self.kind == KIND_CREWRIDE and self.member is not None:
+            return f"{self.member.name} AUF DEM HÜPF-EINHORN"
+        return TRAFFIC_NAMES[self.cell % len(TRAFFIC_NAMES)]
 
 
 class Controller:
@@ -129,6 +154,9 @@ class Controller:
         self.donut = _load_rgba(ASSETS / "ride_donut.png")
         self.bits = _load_rgba(ASSETS / "candy_bits.png")
         self.thief_tex = _load_rgba(ASSETS / "greyland_thief.png")
+        self.crew = crewlib.load()                                       # Marcs Kumpels; leer, solange die Bögen fehlen
+        self.crew_on = bool(self.crew.with_body) and self.crew.body is not None
+        self.crew_tex = self.crew.body if self.crew_on else None
         self.plate_h = float(scene_cfg.get("horizon", 0.5))             # Horizont in der Platte
         self.screen_h = float(scene_cfg.get("screen_horizon", 0.54))    # Horizont auf dem Schirm
         self.realm_every = tuple(float(v) for v in scene_cfg.get("realm_every", REALM_EVERY))
@@ -169,6 +197,16 @@ class Controller:
         self.side_flip = 1.0
         self.next_item_s = 30.0
         self.next_traffic_s = 60.0
+        self.next_fans_at = now + self.rng.uniform(8.0, 16.0) * (0.4 if demo else 1.0)   # erste Fans früh
+        self.fan_side = self.rng.choice((-1.0, 1.0))
+        self.fan_last: list = []           # zuletzt gezeigte Mitglieder (nicht gleich wieder dieselben)
+        self.fan_pose = 0                  # kippt je Beat: winken <-> jubeln
+        self.cheer_t0 = -10.0
+        self.cheer_text = ""
+        self.cheer_color = (255, 255, 255)
+        self.cheer_x = 0.5
+        self.overtake_t0 = -10.0
+        self.overtake_name = ""
         self.flyers: list[dict | None] = [None] * N_FLY
         self.next_fly_at = now + 2.0
         self.stars = 0
@@ -213,8 +251,9 @@ class Controller:
             self.auto_start_at = now + 0.1
         ok = lambda a: "ok" if a is not None else "fehlt"
         log.info("Regenbogenrutsche: %d Wolkenreiche, Einhorn %s, Verkehr %s, Bahnrand %s, Schätze %s, Flieger %s, Donut %s, "
-                 "Bonbons %s, Farbdieb %s", len(self.realms), ok(self.rider), ok(self.traffic), ok(self.side), ok(self.items),
-                 ok(self.fly_tex), ok(self.donut), ok(self.bits), ok(self.thief_tex))
+                 "Bonbons %s, Farbdieb %s, Crew %s", len(self.realms), ok(self.rider), ok(self.traffic), ok(self.side),
+                 ok(self.items), ok(self.fly_tex), ok(self.donut), ok(self.bits), ok(self.thief_tex),
+                 ", ".join(m.name for m in self.crew.with_body) if self.crew_on else "keine")
 
     # -- Strecke -----------------------------------------------------------
     def _curve(self, s: float) -> float:
@@ -303,6 +342,69 @@ class Controller:
         self._led_event("rainbowride_grey", time.monotonic() + 10.0)
         log.info("Der Farbdieb steht am Bahnrand (%s)", "links" if side < 0 else "rechts")
 
+    # -- Die Crew ----------------------------------------------------------
+    def _fan(self, member, lat: float, s: float, spalier: bool = False) -> Sprite:
+        sp = Sprite(self.rng, KIND_FAN, member.body(crewlib.B_CHEER if spalier else crewlib.B_WAVE), lat, s)
+        sp.member, sp.spalier = member, spalier
+        self.sprites.append(sp)
+        return sp
+
+    def fans(self, n: int | None = None) -> None:
+        """Eine Gruppe von 1-3 Kumpels steht hintereinander am Bahnrand und feuert an (Seite wechselt je Gruppe)."""
+        if not self.crew_on:
+            return
+        self.fan_side = -self.fan_side
+        n = n or self.rng.choice((1, 1, 2, 2, 3))
+        group = []
+        for k in range(min(n, len(self.crew.with_body))):
+            m = self.crew.pick(self.rng, avoid=group + self.fan_last, body=True)
+            if m is None or m in group:
+                break
+            group.append(m)
+            self._fan(m, self.fan_side * (ROAD_W + self.rng.uniform(*FAN_LAT)), self.dist + Z_SPAWN + FAN_GAP * k)
+        self.fan_last = group
+        log.info("Fans am Bahnrand (%s): %s", "links" if self.fan_side < 0 else "rechts", ", ".join(m.name for m in group))
+
+    def crew_spalier(self) -> None:
+        """Ereignis: alle Kumpels stehen links und rechts im Wechsel Spalier und jubeln, jeder passierte +1 Stern."""
+        if not self.crew_on:
+            return
+        pool = list(self.crew.with_body)
+        self.rng.shuffle(pool)
+        n = min(SPALIER_MAX, max(6, 2 * len(pool)))
+        side = self.rng.choice((-1.0, 1.0))
+        for k in range(n):
+            self._fan(pool[k % len(pool)], side * (ROAD_W + 0.7), self.dist + Z_SPAWN + SPALIER_GAP * k, spalier=True)
+            side = -side
+        self.next_fans_at = max(self.next_fans_at, time.monotonic() + 25.0)
+        log.info("Die Crew steht Spalier (%d Plätze, %d Mitglieder)", n, len(pool))
+
+    def crew_rider(self, s: float | None = None) -> Sprite | None:
+        """Ein Kumpel reitet auf dem Hüpf-Einhorn voraus (Verkehr): der Autopilot überholt ihn."""
+        m = self.crew.pick(self.rng, body=True) if self.crew_on else None
+        if m is None:
+            return None
+        sp = Sprite(self.rng, KIND_CREWRIDE, m.body(crewlib.B_RIDE), self.rng.choice((-1.0, 0.0, 1.0)) * LANE_W,
+                    s if s is not None else self.dist + Z_SPAWN)
+        sp.member = m
+        sp.v = self.rng.uniform(0.25, 0.45)
+        self._arm_reaction(sp)
+        self.sprites.append(sp)
+        log.info("%s reitet auf dem Hüpf-Einhorn voraus", m.name)
+        return sp
+
+    def _cheer(self, sp: Sprite, now: float) -> None:
+        m = sp.member
+        if sp.spalier:
+            self.stars += 1
+            self.cheer_text = f"+1  {m.name}"
+        elif m.line and self.rng.random() < LINE_CHANCE:
+            self.cheer_text = f"{m.name} {m.line.upper()}"
+        else:
+            self.cheer_text = f"{m.name} FEUERT AN"
+        self.cheer_t0, self.cheer_color = now, m.color
+        self.cheer_x = 0.3 if sp.lat < 0.0 else 0.7
+
     def gate(self, now: float | None = None) -> None:
         """Wolkentor in ein anderes Wolkenreich (nie dasselbe), wenn mehr als eines vorhanden ist."""
         now = now or time.monotonic()
@@ -319,10 +421,12 @@ class Controller:
         return REALMS[self.realms[k][0]][1] if self.realms else "WOLKEN"
 
     def _event(self, kind: int, now: float) -> None:
+        if kind == EV_CREW and not self.crew_on:
+            return
         self.event_name = EVENTS[kind]
         self.event_t0 = now
         {EV_LOOP: lambda: self.loop(now), EV_DONUT: self.donut_gate, EV_CANDY: self.candy_rain, EV_STARS: self.shooting_stars,
-         EV_BOOST: lambda: self.booster(now, "Ereignis"), EV_THIEF: self.thief_comes}[kind]()
+         EV_BOOST: lambda: self.booster(now, "Ereignis"), EV_THIEF: self.thief_comes, EV_CREW: self.crew_spalier}[kind]()
 
     def _led_event(self, profile: str, back_at: float) -> None:
         wled.apply_mode_async(profile)
@@ -356,8 +460,8 @@ class Controller:
             self.toggle_flip()
 
     # -- Bahn bevölkern ----------------------------------------------------
-    def _count(self, kind: int) -> int:
-        return sum(1 for sp in self.sprites if sp.kind == kind)
+    def _count(self, *kinds: int) -> int:
+        return sum(1 for sp in self.sprites if sp.kind in kinds)
 
     def _spawn(self, now: float) -> None:
         ahead = self.dist + Z_SPAWN
@@ -384,12 +488,19 @@ class Controller:
                     self.sprites.append(sp)
                 self.next_item_s += self.rng.uniform(7.0, 14.0)
         if ahead >= self.next_traffic_s:                                 # Verkehr reitet in dieselbe Richtung, wir überholen
-            if self._count(KIND_TRAFFIC) < MAX_TRAFFIC:
-                sp = Sprite(self.rng, KIND_TRAFFIC, self.rng.randrange(16), self.rng.choice((-1.0, 0.0, 1.0)) * LANE_W, self.next_traffic_s)
-                sp.v = self.rng.uniform(0.25, 0.5)
-                self._arm_reaction(sp)
-                self.sprites.append(sp)
+            if self._count(KIND_TRAFFIC, KIND_CREWRIDE) < MAX_TRAFFIC:
+                if self.crew_on and self.rng.random() < CREW_TRAFFIC:   # etwa jedes vierte: ein Kumpel auf dem Hüpf-Einhorn
+                    self.crew_rider(self.next_traffic_s)
+                else:
+                    sp = Sprite(self.rng, KIND_TRAFFIC, self.rng.randrange(16), self.rng.choice((-1.0, 0.0, 1.0)) * LANE_W, self.next_traffic_s)
+                    sp.v = self.rng.uniform(0.25, 0.5)
+                    self._arm_reaction(sp)
+                    self.sprites.append(sp)
             self.next_traffic_s += self.rng.uniform(26.0, 48.0)
+        if self.crew_on and now >= self.next_fans_at:                    # Fans: eine Gruppe am Bahnrand
+            if self._count(KIND_FAN) == 0:
+                self.fans()
+            self.next_fans_at = now + self.rng.uniform(*FANS_EVERY) * (0.4 if self.demo else 1.0)
         if now >= self.next_fly_at:                                      # Himmel: Ballon, Wal, Zeppelin ziehen vorbei
             i = next((k for k, fl in enumerate(self.flyers) if fl is None), None)
             if i is not None:
@@ -406,11 +517,16 @@ class Controller:
         cam = self.lane * LANE_W
         keep = []
         for sp in self.sprites:
-            if sp.kind == KIND_TRAFFIC:
+            if sp.kind in (KIND_TRAFFIC, KIND_CREWRIDE):
                 sp.s += dt * min(sp.v * V, 0.75 * self.speed * V)        # nie schneller als wir: er kommt immer näher
             z = sp.s - self.dist
-            if not sp.passed and z <= Z_PASS and sp.kind in (KIND_ITEM, KIND_TRAFFIC):
+            if not sp.passed and z <= Z_PASS + 1.2 and sp.kind == KIND_FAN:
                 sp.passed = True
+                self._cheer(sp, now)
+            if not sp.passed and z <= Z_PASS and sp.kind in (KIND_ITEM, KIND_TRAFFIC, KIND_CREWRIDE):
+                sp.passed = True
+                if sp.kind == KIND_CREWRIDE and abs(sp.lat - cam) >= 0.38:
+                    self.overtake_t0, self.overtake_name = now, sp.member.name
                 if abs(sp.lat - cam) < 0.38:
                     if sp.treasure():
                         self.stars += TREASURE_VALUE[sp.cell]
@@ -418,7 +534,7 @@ class Controller:
                         self.collect_name = TREASURE_NAMES[sp.cell]
                         continue                                         # eingesammelt: weg
                     self.stumble_t0 = now
-                    self.stumble_name = OBSTACLE_NAMES[sp.cell - 8] if sp.kind == KIND_ITEM else TRAFFIC_NAMES[sp.cell]
+                    self.stumble_name = sp.name()
                     lost = min(self.stars, 3)
                     self.stars -= lost
                     log.info("Gestolpert über %s (%d Sterne verloren)", self.stumble_name, lost)
@@ -461,7 +577,7 @@ class Controller:
             score = -0.22 * abs(c - self.lane_target) - 0.05 * abs(c)
             for sp in self.sprites:
                 z = sp.s - self.dist
-                if z < 1.6 or sp.kind in (KIND_SIDE, KIND_THIEF):
+                if z < 1.6 or sp.kind in (KIND_SIDE, KIND_THIEF, KIND_FAN):
                     continue
                 dl = abs(sp.lat / LANE_W - c)
                 if sp.treasure():
@@ -478,7 +594,7 @@ class Controller:
                 for sp in self.sprites:
                     z = sp.s - self.dist
                     if sp.threat() and 1.6 <= z < sp.react_z and abs(sp.lat / LANE_W - self.lane_target) < 0.6:
-                        danger = OBSTACLE_NAMES[sp.cell - 8] if sp.kind == KIND_ITEM else TRAFFIC_NAMES[sp.cell]
+                        danger = sp.name()
                         break
             if danger:
                 self.evade_t0, self.evade_name = now, danger
@@ -491,7 +607,7 @@ class Controller:
         return {"uSceneTex": (tex(self.scene), self.scene_ver), "uRiderTex": (tex(self.rider), 1),
                 "uTrafficTex": (tex(self.traffic), 1), "uSideTex": (tex(self.side), 1), "uItemsTex": (tex(self.items), 1),
                 "uFlyTex": (tex(self.fly_tex), 1), "uDonutTex": (tex(self.donut), 1), "uBitsTex": (tex(self.bits), 1),
-                "uThiefTex": (tex(self.thief_tex), 1)}
+                "uThiefTex": (tex(self.thief_tex), 1), "uCrewTex": (tex(self.crew_tex), 1)}
 
     def led_state(self) -> dict:
         """LED-Board, Programm "candy": der Regenbogen wandert mit der gerittenen Strecke, Glitzer mit den Höhen,
@@ -503,6 +619,7 @@ class Controller:
 
     def uniform_names(self):
         names = ["uSceneTex", "uRiderTex", "uTrafficTex", "uSideTex", "uItemsTex", "uFlyTex", "uDonutTex", "uBitsTex", "uThiefTex",
+                 "uCrewTex", "uCrewSize", "uCrewRows",
                  "uSceneSize", "uRiderSize", "uTrafficSize", "uSideSize", "uItemsSize", "uFlySize", "uDonutSize", "uBitsSize",
                  "uThiefSize", "uSeed", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive", "uBeatPulse", "uBeatAge", "uStripe",
                  "uHue", "uSpeed", "uDist", "uGallop", "uRiding", "uCurve", "uHill", "uPan", "uCamX", "uLaneVel", "uRoll",
@@ -533,6 +650,7 @@ class Controller:
             self.last_beat = now
             self.beat_pulse = 1.0
             self.stripe_target += 1.0                                    # jeder Beat rückt die Farbstreifen weiter
+            self.fan_pose ^= 1                                           # Fans: winken <-> jubeln
         self.beat_pulse = max(0.0, self.beat_pulse - dt / 0.4)
         self.stripe += (self.stripe_target - self.stripe) * min(1.0, dt / 0.16)
         if self.stripe > 700.0:
@@ -595,7 +713,7 @@ class Controller:
         # Ereignisse
         if self.riding and now >= self.next_event_at and now - self.gate_t0 > GATE_LEN + 3.0:
             kinds = list(range(len(EVENTS)))
-            kind = self.rng.choices(kinds, weights=[e[3] for e in EVENTS])[0]
+            kind = self.rng.choices(kinds, weights=[e[3] if (k != EV_CREW or self.crew_on) else 0.0 for k, e in enumerate(EVENTS)])[0]
             self._event(kind, now)
             self.next_event_at = now + EVENTS[kind][1] + self.rng.uniform(*EVENT_EVERY) * (0.25 if self.demo else 1.0)
         # Wolkentor: in der Mitte ist alles Wolke, dort wird die Platte getauscht
@@ -621,9 +739,12 @@ class Controller:
                 self._event(EVENT_KEYS[name], now)
             else:
                 {"gate": lambda: self.gate(now), "confetti": self.confetti, "flip": self.toggle_flip,
-                 "stumble": lambda: setattr(self, "stumble_t0", now)}.get(name, lambda: None)()
+                 "stumble": lambda: setattr(self, "stumble_t0", now), "fans": lambda: self.fans(3),
+                 "crewride": self.crew_rider}.get(name, lambda: None)()
         if self.demo and self.riding and now >= self.demo_next:
             seq = ("confetti", "boost", "left", "donut", "candy", "right", "loop", "stars", "thief", "flip", "gate", "drop")
+            if self.crew_on:
+                seq = seq[:3] + ("crew",) + seq[3:]
             pick = seq[self.demo_i % len(seq)]
             self.demo_i += 1
             if pick in EVENT_KEYS:
@@ -652,6 +773,7 @@ class Controller:
             "uSceneSize": size(self.scene), "uRiderSize": size(self.rider), "uTrafficSize": size(self.traffic),
             "uSideSize": size(self.side), "uItemsSize": size(self.items), "uFlySize": size(self.fly_tex),
             "uDonutSize": size(self.donut), "uBitsSize": size(self.bits), "uThiefSize": size(self.thief_tex),
+            "uCrewSize": size(self.crew_tex), "uCrewRows": float(self.crew.rows),
             "uSeed": self.seed, "uBassS": self.bass_s, "uMidS": self.mid_s, "uHighS": self.high_s, "uEnergy": self.energy,
             "uLive": self.live_s, "uBeatPulse": self.beat_pulse, "uBeatAge": min(9.0, now - self.last_beat),
             "uStripe": self.stripe % 7.0, "uHue": self.hue, "uSpeed": self.speed, "uDist": self.dist % 16000.0,
@@ -674,6 +796,9 @@ class Controller:
         for i in range(N_SPR):
             if i < len(vis):
                 z, sp = vis[i]
+                if sp.kind == KIND_FAN and not sp.spalier:               # Fans: je Beat winken <-> jubeln, versetzt
+                    odd = (self.fan_pose + int(sp.seed * 8.0)) & 1
+                    sp.cell = sp.member.body(crewlib.B_CHEER if odd else crewlib.B_WAVE)
                 out[f"uSpr[{i}]"] = (float(sp.kind * 100 + sp.cell), sp.lat, z, sp.seed)
             else:
                 out[f"uSpr[{i}]"] = (0.0, 0.0, -1.0, 0.0)
@@ -718,6 +843,13 @@ class Controller:
         et = now - self.evade_t0
         if et < 1.4:
             out.append((f"VORSICHT: {self.evade_name}", 0.024, 0.5, 0.36, gold, min(1.0, (1.4 - et) * 2.0)))
+        ch = now - self.cheer_t0
+        if ch < CHEER_SECONDS:
+            a = min(1.0, ch * 8.0) * min(1.0, (CHEER_SECONDS - ch) * 2.0)
+            out.append((self.cheer_text, 0.024, self.cheer_x, 0.42 + 0.05 * ch, self.cheer_color, 0.95 * a))
+        ot = now - self.overtake_t0
+        if ot < 1.6:
+            out.append((f"ÜBERHOLT: {self.overtake_name}", 0.024, 0.5, 0.3, gold, min(1.0, (1.6 - ot) * 2.0)))
         st = now - self.stumble_t0
         if st < STUMBLE_SECONDS:
             out.append((f"AUTSCH!  {self.stumble_name}", 0.04, 0.5, 0.5, (255, 90, 90), (1.0 - st / STUMBLE_SECONDS) * (0.6 + 0.4 * np.sin(t * 25.0))))

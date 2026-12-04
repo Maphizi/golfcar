@@ -513,6 +513,13 @@ zurück); `led_state()` -> Programm `candy` (`flow` = Strecke/60, `sat`, `level`
 `program` im Zustand, das würde `SCENE_BASE` überstimmen). `[scenes.rainbowride] horizon` (Platte), `screen_horizon` 0.54,
 `realm_every`, `auto_start`, `restart_after`, `rider_cells`, `rider_size`. `KITT_RIDE_EVENT=loop|donut|candy|stars|boost|thief|
 gate|confetti|flip|stumble` nach `KITT_RIDE_AT` 3 s, `KITT_RIDE_REALM=0..5` = Startreich.
+Crew auf der Rutsche (nur wenn `crew_body.png` da ist): Textur `uCrewTex` (4 Spalten x `uCrewRows` à 256x384), zwei Sprite-Arten in
+`uSpr[0..19]` (`N_SPR` 20): 4 `KIND_FAN` am Bahnrand (`fans()`, alle `FANS_EVERY` 20-45 s eine Gruppe von 1-3 hintereinander, Seite
+wechselt, `FAN_LAT`/`FAN_GAP`; Pose winken/jubeln kippt je Beat `fan_pose`, springen mit `uBeatPulse`; Einblendung "<NAME> FEUERT AN"
+in `member.color`, zu `LINE_CHANCE` 0.35 "<NAME> <line>") und 5 `KIND_CREWRIDE` (Kumpel auf dem Hüpf-Einhorn, `CREW_TRAFFIC` 0.25 des
+Verkehrs, Autopilot weicht aus, "ÜBERHOLT: <NAME>"). Ereignis DIE CREW STEHT SPALIER (`EV_CREW`, `crew_spalier()`: Crew zweimal
+durch im Wechsel links/rechts, `SPALIER_GAP` 3.4, höchstens `SPALIER_MAX` 12, jeder passierte +1 Stern; Gewicht 0 ohne Crew).
+`KITT_RIDE_EVENT=crew|fans|crewride`.
 Test: `python -m visualizers.engine rainbowride --test-signal --demo`.
 
 ### Zuckerwattestrudel (`visualizers/scenes/candyvortex.py`, Taste 3 / Schwarzes Loch)
@@ -565,6 +572,14 @@ vier Scheinwerfer im Beat, Konfetti `uBurstT` (zwei Kanonen, `BURST_SECONDS`), D
 `unicorn_mask`, `unicorn_burp`, `unicorn_sing`; `led_state()` -> flow, sat, level, sparkle, burst_t0, hue, bands.
 `KITT_UNICORN_POSE=n`, `KITT_UNICORN_COSTUME=n`, `KITT_UNICORN_EVENT=burp|sing|kiss|drop|burst` zum Testen. Alle Lagen sind am
 Platzhalter geschätzt und werden am echten Bild eingemessen.
+Crew am Einhorn: jedes zweite Kostüm ist ein Gesicht der Crew (`crew_on`, `_crew_pick` ohne Wiederholung; `uCrewTex` = crew_heads.png,
+`uCrewP` = Zelle A, Zelle B, Mischung, Einblendung; `uCrewQ` = Reihen, Alter seit Wechsel, Reihe, Alter seit Aufsetzen; `uCrewFit` =
+`[scenes.unicorn] crew_fit` dx, dy, halbe Breite in Kopf-Einheiten, Standard aus `face_fit` kleiner gerechnet, damit Horn und Mähne
+frei bleiben), Overlay "DAS EINHORN IST HEUTE <NAME>" in der Stramplerfarbe. Ausdruck `_crew_tick`: lächelt, lacht `CREW_LAUGH` 0,2 s
+je Beat, erschrocken `CREW_SHOCK` 1,3 s nach dem Drop und während des Rülpsers (Gesicht bleibt dabei auf), zwinkert `CREW_WINK` statt
+Blinzeln, singt mit (lacht/lächelt 5 Hz). Ereignis CREW-PARADE `crew_parade()` (Automatik, Demo): alle `PARADE_BEATS` 2 Beats
+(spätestens `PARADE_STEP_MAX` 1,7 s) das nächste Mitglied mit Pop und Lichtring, "WER BIN ICH?" + Name, am Ende Jubel + Konfetti.
+`KITT_UNICORN_CREW=<reihe>` setzt ein Gesicht fest auf, `KITT_UNICORN_EVENT=crew` startet die Parade.
 Test: `python -m visualizers.engine unicorn --test-signal --demo`.
 
 ### Lollipop-Casino (`visualizers/scenes/candyslots.py`, Taste 5 / Slots)
@@ -597,6 +612,13 @@ Regenbogenschweif). Knüppel LINKS/RECHTS `gust()` Wind `uWind` 7 s, OBEN `launc
 `second_rainbow()`, SPACE/BACKSPACE `uLook`. Drop (höchstens alle 20 s) = alle Ballons + `uGlow` (klingt 9 s ab), nachts dazu
 das Einhorn; keine Blitze. WLED `cloudmeadow_dawn|day|sunset|night` (Zustand), `cloudmeadow_rainbow`, `cloudmeadow_balloons`;
 `led_state()` -> Programm `candy` (flow, sat, level, sparkle, burst_t0, night, day, rainbow; kein `program` im Zustand).
+Crew auf der Wiese (`crew_body.png` als `uCrewTex`, `uCrewSize`, `uCrewRows`): bis `N_CREW` 4 Figuren `uC0..3` = (x, Fuß y, Zelle,
+Zellenhöhe) / `uCP0..3` = (Neigung, Spiegel, Deckkraft, Hüpfhöhe), nur im Hüllrechteck `uCrewBox`, Bodenschatten, nachts Laternenschein
+`uCrewLamp` = (x, y, Stärke). Picknickgäste `Guest` (come/sit/leave) auf den Plätzen `crew_seats` der Decke (2-3, Spalte 2 sitzt, wippen
+im Beat), Wechsel alle `CREW_SWAP` 60-150 s (`crew_swap()`, "<NAME> SETZT SICH DAZU" / "MUSS MAL KURZ WEG"), Drop = alle jubeln
+`CREW_CHEER` 4 s, ENTER = alle winken `CREW_WAVE` 3 s, OBEN = einer jubelt; Ausritt `crew_ride()` alle `CREW_RIDE_EVERY` 120-240 s
+(Spalte 3, Hüpfer auf den Beat, "<NAME> REITET AUS"). `[scenes.cloudmeadow] crew_size`, `crew_seats` (je Platz dx in Deckenbreiten, dy,
+Größe), `crew_ride_y`, `crew_ride_right`. `KITT_MEADOW_EVENT=crew|drop|enter|up|swap` nach `KITT_MEADOW_AT` 3 s.
 `[scenes.cloudmeadow] horizon`, `blanket`, `cycle_minutes`, `rainbow`, `suns`, `moon`, `sheep_y`, `sheep_right`, `bird_right`,
 `start_day`. Test: `python -m visualizers.engine cloudmeadow --test-signal --demo` (`KITT_MEADOW_DAY=3` hält die Nacht fest).
 

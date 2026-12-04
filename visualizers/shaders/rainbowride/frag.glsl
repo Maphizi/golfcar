@@ -7,7 +7,8 @@
 // Wolkenpolster unter dem Rand, Beat-Welle läuft die Bahn entlang (uBeatAge), Graustück des Farbdiebs (uGrey).
 // Hintergrund: Platte des Wolkenreichs (uSceneTex, schwenkt mit uPan, hebt/senkt sich mit uHill), Wolkenboden darunter.
 // Sprites auf der Bahn uSpr[i] = (Art*100 + Zelle, lat, z, Seed), von fern nach nah sortiert: Art 0 Verkehr, 1 Bahnrand,
-// 2 Schätze/Hindernisse, 3 Farbdieb. Flieger uFly[i] = (Zelle, x, y, Fortschritt). Donut-Tor uDonutZ. Die ganze Welt
+// 2 Schätze/Hindernisse, 3 Farbdieb, 4 Crew-Fan am Bahnrand, 5 Crew auf dem Hüpf-Einhorn (beide uCrewTex: 4 Spalten x
+// uCrewRows Reihen à 256x384, Fußpunkt unten). Flieger uFly[i] = (Zelle, x, y, Fortschritt). Donut-Tor uDonutZ. Die ganze Welt
 // dreht um den Horizontpunkt (uRoll: Schräglage, Looping, Welt steht kopf); das Einhorn (uRiderTex, uRider = Zelle,
 // Größe) bleibt unten in der Mitte. Darüber: Wolkentor (uGateT), Bonbonregen (uCandyK), Konfetti (uConfT),
 // Booster-Strahlen (uBoostK), Einsammel-Funken (uCollect), Stolpern (uStumbleT).
@@ -24,7 +25,10 @@ uniform float uSpeed, uDist, uGallop, uRiding, uHill, uPan, uCamX, uLaneVel, uRo
 uniform vec2 uCurve, uRider, uCollect, uGrey;
 uniform vec3 uHaze;
 uniform float uStumbleT, uBoostK, uCandyK, uStarsK, uConfT, uDonutZ, uDonutFlash, uGreyK, uGateT, uGateLen;
-uniform vec4 uSpr[14];
+uniform sampler2D uCrewTex;
+uniform vec2 uCrewSize;
+uniform float uCrewRows;
+uniform vec4 uSpr[20];
 uniform vec4 uFly[4];
 const float PI = 3.14159265;
 const float ROAD_W = 1.35;            // halbe Bahnbreite (wie im Controller)
@@ -211,17 +215,19 @@ void main() {
     // ---- Sprites auf und an der Bahn (von fern nach nah). Kuppe (uHill < 0): ab crestZ fällt die Bahn weg
     float crestZ = uHill < -0.00001 ? 1.0 / sqrt(-uHill) : 1000.0;
     float crestY = uHill < -0.00001 ? -2.0 * sqrt(-uHill) : -10.0;
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < 20; i++) {
         vec4 sp = uSpr[i];
         float sz = sp.z;
         if (sz <= 0.0) continue;
         float kind = floor(sp.x / 100.0 + 0.001), ci = sp.x - kind * 100.0;
-        float hgt = kind < 0.5 ? 1.25 : (kind < 1.5 ? 2.7 + 0.9 * sp.w : (kind < 2.5 ? 0.62 : 3.0));   // Höhe in Welteinheiten
+        float hgt = kind < 0.5 ? 1.25 : (kind < 1.5 ? 2.7 + 0.9 * sp.w : (kind < 2.5 ? 0.62 : (kind < 3.5 ? 3.0 : (kind < 4.5 ? 1.95 : 1.6))));   // Höhe in Welteinheiten
         float asp = kind > 2.5 ? 256.0 / 384.0 : 1.0;
         float lift = 0.0;
         bool treasure = kind > 1.5 && kind < 2.5 && ci < 8.0;
         if (treasure) lift = 0.38 + 0.1 * sin(t * 3.0 + sp.w * 6.28);                                  // Schätze schweben
         if (kind < 0.5) lift = 0.05 * abs(sin(t * 7.0 + sp.w * 6.28));                                 // Verkehr hüpft
+        if (kind > 3.5 && kind < 4.5) lift = 0.16 * uBeatPulse * (0.6 + 0.4 * sp.w);                   // Fans springen im Takt
+        if (kind > 4.5) lift = 0.22 * abs(sin(t * 5.0 + sp.w * 6.28));                                 // Hüpf-Einhorn
         vec2 foot = vec2((curveX(sz) + sp.y - uCamX) / sz, uHill * sz - (1.0 - lift) / sz);
         float hs = hgt / sz;                                             // Höhe auf dem Schirm
         vec2 d = vec2((w.x - foot.x) / (hs * 0.5 * asp), (w.y - foot.y) / hs * 2.0 - 1.0);
@@ -233,7 +239,11 @@ void main() {
         else if (kind < 2.5) {
             if (treasure) d = rot(0.25 * sin(t * 2.0 + sp.w * 9.0)) * d;
             s = cell(uItemsTex, uItemsSize, ci, 8.0, 2.0, vec2(128.0), d);
-        } else s = cell(uThiefTex, uThiefSize, ci, 4.0, 2.0, vec2(256.0, 384.0), d);
+        } else if (kind < 3.5) s = cell(uThiefTex, uThiefSize, ci, 4.0, 2.0, vec2(256.0, 384.0), d);
+        else {
+            if (kind < 4.5) d.x += 0.07 * sin(t * 4.0 + sp.w * 6.28) * (d.y * 0.5 + 0.5);              // Fans wiegen sich (Füße stehen)
+            s = cell(uCrewTex, uCrewSize, ci, 4.0, max(1.0, uCrewRows), vec2(256.0, 384.0), d);
+        }
         float a = s.a * smoothstep(46.0, 38.0, sz) * smoothstep(0.9, 1.5, sz);
         vec3 sc = s.rgb * (1.0 - 0.25 * uNight * (treasure ? 0.0 : 1.0));
         if (treasure) sc += sc * (0.25 + 0.5 * uBeatPulse);                                            // Schätze glühen im Takt
@@ -245,7 +255,7 @@ void main() {
             float halo = exp(max(-dot(d, d) * 2.2, -60.0)) * edge * smoothstep(46.0, 30.0, sz);
             col += vec3(1.0, 0.9, 0.5) * halo * (0.12 + 0.25 * uBeatPulse) * (1.0 - s.a);
         }
-        if (kind > 2.5) {                                                                               // Farbdieb: graue Aura
+        if (kind > 2.5 && kind < 3.5) {                                                                 // Farbdieb: graue Aura
             float aura = exp(max(-dot(d, d) * 1.2, -60.0)) * edge;
             col = mix(col, vec3(luma(col)) * 0.8, aura * 0.6 * (1.0 - s.a));
         }

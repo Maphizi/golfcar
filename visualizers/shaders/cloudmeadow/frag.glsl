@@ -8,6 +8,9 @@
 // uS0..20 = (x, y, Zelle, halbe Höhe), uSP0..20 = (Drehung, Spiegel, Deckkraft, 1 = hinter Baum und Wegweiser),
 // nur im Hüllrechteck uSprBox. Einhorn uUni = (x, y, Galoppbild, halbe Höhe) aus uHeroTex (8x1 à 256) mit
 // Regenbogenschweif entlang seiner Bahn uUniP = (y0, Bogenhöhe, Alter, Dauer). uLook = Blick in den Himmel.
+// Crew (uCrewTex, 4 Spalten x uCrewRows Reihen, Zelle 2:3, Fußpunkt unten): uC0..3 = (x, Fuß y, Zelle, Zellenhöhe in
+// Bildhöhen), uCP0..3 = (Neigung um den Fuß, Spiegel, Deckkraft, Hüpfhöhe), nur im Hüllrechteck uCrewBox, weicher
+// Bodenschatten am Fußpunkt; nachts warmer Laternenschein um uCrewLamp = (x, y, Stärke).
 // Alles weich: keine Blitze, kein Flackern.
 in vec2 vUv;
 out vec4 fragColor;
@@ -21,6 +24,11 @@ uniform vec3 uBlanket, uAmb, uCloudCol, uBowGeo;
 uniform vec4 uBow2, uShoot, uUni, uUniP, uSprBox;
 uniform float uSeed, uHorizon, uDayA, uDayB, uDayMix, uBassS, uMidS, uHighS, uEnergy, uLive, uBeatPulse, uWind, uCloudT, uSwayT, uLook, uGlow;
 uniform vec4 uS0, uS1, uS2, uS3, uS4, uS5, uS6, uS7, uS8, uS9, uS10, uS11, uS12, uS13, uS14, uS15, uS16, uS17, uS18, uS19, uS20;
+uniform sampler2D uCrewTex;
+uniform vec2 uCrewSize;
+uniform float uCrewRows;
+uniform vec3 uCrewLamp;
+uniform vec4 uCrewBox, uC0, uC1, uC2, uC3, uCP0, uCP1, uCP2, uCP3;
 uniform vec4 uSP0, uSP1, uSP2, uSP3, uSP4, uSP5, uSP6, uSP7, uSP8, uSP9, uSP10, uSP11, uSP12, uSP13, uSP14, uSP15, uSP16, uSP17, uSP18, uSP19, uSP20;
 const float PI = 3.14159265;
 
@@ -89,6 +97,25 @@ void spr(inout vec3 col, vec4 s, vec4 p, vec2 uv, float aspect, float skyM) {
     vec4 c = thing(s.z, d);
     float a = c.a * p.z * mix(1.0, skyM, p.w);
     col = mix(col, c.rgb * uAmb, a);
+}
+// Crew-Figur: s = (x, Fuß y, Zelle, Zellenhöhe), p = (Neigung, Spiegel, Deckkraft, Hüpfhöhe)
+void crewSpr(inout vec3 col, vec4 s, vec4 p, vec2 uv, float aspect, vec3 light) {
+    if (s.w <= 0.0 || p.z <= 0.0) return;
+    vec2 g = (uv - s.xy) * vec2(aspect, 1.0) / s.w;                         // Fuß am Boden = Ursprung, Zellenhöhe = 1
+    if (abs(g.x) >= 0.8 || g.y <= -0.14 || g.y >= 1.2 + p.w / s.w) return;
+    // weicher Bodenschatten (schrumpft, wenn die Figur hüpft)
+    float lift = clamp(p.w / s.w * 4.0, 0.0, 0.6);
+    float sh = exp(max(-(g.x * g.x / 0.075 + g.y * g.y / 0.0032) * (1.0 + 2.0 * lift), -60.0));
+    col *= 1.0 - 0.36 * sh * p.z * (1.0 - lift);
+    vec2 d = rot(p.x) * (g - vec2(0.0, p.w / s.w));
+    d.x *= p.y;
+    vec2 c = vec2(d.x * 1.5 + 0.5, d.y);                                    // Zelle 2:3
+    if (c.x <= 0.0 || c.x >= 1.0 || c.y <= 0.0 || c.y >= 1.0) return;
+    vec2 cell = uCrewSize / vec2(4.0, max(1.0, uCrewRows));
+    float ci = mod(s.z, 4.0), ri = floor(s.z / 4.0);
+    vec2 lo = vec2(ci, uCrewRows - 1.0 - ri) * cell;
+    vec4 t = bilin(uCrewTex, lo + c * cell, uCrewSize, lo, lo + cell - 1.0);
+    col = mix(col, t.rgb * light, t.a * p.z);
 }
 
 void main() {
@@ -229,6 +256,19 @@ void main() {
             vec4 c = bilin(uHeroTex, lo + (d * 0.5 + 0.5) * 256.0, uHeroSize, lo, lo + 255.0);
             col = mix(col, c.rgb * mix(uAmb, vec3(1.0), 0.6), c.a * skyM);
         }
+    }
+    // ---- die Crew: Reiter am Horizont, Gäste auf der Decke; Licht der Tageszeit, nachts warmer Laternenschein
+    float lampK = 0.0, flick = 1.0;
+    if (uCrewLamp.z * wNight > 0.01) {
+        vec2 ld = (uv - uCrewLamp.xy) * vec2(aspect, 1.0);
+        lampK = uCrewLamp.z * wNight * exp(max(-dot(ld, ld) * 7.0, -60.0));
+        flick = 0.93 + 0.07 * sin(t * 7.3) * sin(t * 3.1 + 1.0);
+        col += vec3(0.16, 0.085, 0.03) * lampK * flick * smoothstep(uHorizon, uHorizon - 0.12, uv.y);   // Schein auf der Decke
+    }
+    if (uv.x > uCrewBox.x && uv.x < uCrewBox.z && uv.y > uCrewBox.y && uv.y < uCrewBox.w) {
+        vec3 light = mix(uAmb, vec3(1.0, 0.74, 0.46) * flick, 0.62 * lampK);
+        crewSpr(col, uC0, uCP0, uv, aspect, light); crewSpr(col, uC1, uCP1, uv, aspect, light);
+        crewSpr(col, uC2, uCP2, uv, aspect, light); crewSpr(col, uC3, uCP3, uv, aspect, light);
     }
     // ---- Glühwürmchen (Nacht): weiche Punkte über der Wiese, mehr mit den Höhen, die Decke bleibt frei
     if (wNight > 0.05 && uv.y < uHorizon + 0.1) {

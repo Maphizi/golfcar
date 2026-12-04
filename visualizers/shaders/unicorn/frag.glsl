@@ -3,7 +3,8 @@
 // Zelle) bei uFrame (x, y, Breite); Geste uHeadA -> uHeadB mit uHeadMix, Hüpfer uHeadPop. Feste Figur (kein Hologramm):
 // der Hals löst sich unten in Wolkenflausch auf, die bunten Pixel (Mähne) drehen den Farbton mit uHue, Weiß bleibt weiß,
 // das Horn (uHorn, Kopf-Einheiten) bleibt golden und glitzert mit den Höhen. Kostüm uMaskTex (8x2 à 256) auf dem Kopf
-// (uMaskP = Index, Einblendung, Alter; uMaskFit = dx, dy, Größe in Kopf-Einheiten), Wackeln/Nicken uWobble (Kostüm,
+// (uMaskP = Index, Einblendung, Alter; uMaskFit = dx, dy, Größe in Kopf-Einheiten; statt Kostüm auch ein Gesicht der
+// Crew aus uCrewTex, siehe uCrewP/uCrewQ/uCrewFit), Wackeln/Nicken uWobble (Kostüm,
 // Beat-Nicken, Puls). Acht Luftballons (uBalloons: x erster, x letzter, y, Radius) in Regenbogenfarben = Spektrum
 // (uBands0/1: Größe und Höhe), platzen und wachsen nach (uPopT). Scheinwerfer der Bühne und die Lichterkette
 // (uGarland = y, Durchhang; 0 = aus) springen je Beat (uStep, uStepPhase). Regenbogenrülpser: sieben Bänder als Bogen aus dem Maul uMouth solange uBurpT >= 0 (Seite uBurpDir),
@@ -15,10 +16,10 @@ uniform float iTime;
 uniform vec2 iResolution;
 uniform float uRms, uBass, uMid, uHigh, uBeat, uSilent;
 uniform sampler2D uAudioTex;
-uniform sampler2D uSceneTex, uHeadTex, uMaskTex, uGarbTex;
-uniform vec2 uSceneSize, uHeadSize, uMaskSize, uGarbSize, uMouth, uHorn, uGarland;
-uniform vec3 uFrame, uMaskFit, uWobble;
-uniform vec4 uMaskP, uBalloons, uBands0, uBands1, uGarbBox;
+uniform sampler2D uSceneTex, uHeadTex, uMaskTex, uGarbTex, uCrewTex;
+uniform vec2 uSceneSize, uHeadSize, uMaskSize, uGarbSize, uCrewSize, uMouth, uHorn, uGarland;
+uniform vec3 uFrame, uMaskFit, uWobble, uCrewFit;
+uniform vec4 uMaskP, uBalloons, uBands0, uBands1, uGarbBox, uCrewP, uCrewQ;
 uniform vec4 uGarb0, uGarb1, uGarb2, uGarb3, uGarb4, uGarb5, uGarb6, uGarb7, uGarb8, uGarb9, uGarb10, uGarb11, uGarb12, uGarb13, uGarb14, uGarb15;
 uniform float uSeed, uBassS, uMidS, uHighS, uEnergy, uLive, uBeatPulse, uStep, uStepPhase, uFlash, uBurstT, uPopT, uAwake;
 uniform float uHeadA, uHeadB, uHeadMix, uHeadPop, uHue, uSingT, uKissT, uFast, uZoom, uBurpT, uBurpDir, uNGarb;
@@ -62,6 +63,14 @@ vec4 maskCell(float idx, vec2 d) {
     float ci = mod(idx, 8.0), ri = floor(idx / 8.0);
     vec2 lo = vec2(ci * 256.0, (1.0 - ri) * 256.0);
     return bilin(uMaskTex, lo + (d * 0.5 + 0.5) * 256.0, uMaskSize, lo, lo + 255.0);
+}
+// Crew-Gesicht (crew_heads.png: 4 Spalten = Ausdruck, uCrewQ.x Reihen = Mitglied; Zelle = Spalte + 4 * Reihe)
+vec4 crewCell(float idx, vec2 d) {
+    float rows = max(1.0, uCrewQ.x);
+    vec2 cs = uCrewSize / vec2(4.0, rows);
+    float ci = mod(idx, 4.0), ri = floor(idx / 4.0);
+    vec2 lo = vec2(ci * cs.x, (rows - 1.0 - ri) * cs.y);
+    return bilin(uCrewTex, lo + (d * 0.5 + 0.5) * cs, uCrewSize, lo, lo + cs - 1.0);
 }
 vec4 garbCell(float idx, vec2 d) {
     if (abs(d.x) >= 1.0 || abs(d.y) >= 1.0) return vec4(0.0);
@@ -194,6 +203,32 @@ void main() {
         mk.rgb *= 1.0 + 0.7 * settle + 0.15 * uBeatPulse;
         mk.rgb = mix(mk.rgb, mk.rgb * vec3(0.35, 0.4, 0.7), night * 0.8);
         col = mix(col, mk.rgb, mk.a * smoothstep(0.0, 0.6, k));
+    }
+    // ---- Crew: das Einhorn trägt das Gesicht eines Kumpels als Maske (uCrewP = Zelle A, Zelle B, Mischung, Einblendung;
+    //      uCrewQ = Reihen, Alter seit dem Wechsel, Reihe, Alter seit dem Aufsetzen; uCrewFit = dx, dy, halbe Breite).
+    //      Fällt von oben auf, wackelt je Beat, Pop und Lichtring bei jedem Wechsel; Horn und Mähne bleiben frei.
+    if (uCrewP.w > 0.01) {
+        float k = uCrewP.w;
+        float popc = exp(max(-uCrewQ.y * 6.0, -60.0));
+        vec2 md = d - uCrewFit.xy - vec2(0.0, (1.0 - k) * 0.9);
+        md.y *= HCELL.y / HCELL.x;                                                       // Zelle ist quadratisch
+        md /= uCrewFit.z * (1.0 + 0.16 * popc + 0.03 * uBeatPulse);
+        md = rot(0.1 * uWobble.z * sin(uCrewQ.z * 3.0 + floor(t * 2.0))) * md;           // schief je Beat
+        md.y -= 0.05 * uWobble.z;
+        if (abs(md.x) < 1.0 && abs(md.y) < 1.0) {
+            vec4 mk = crewCell(uCrewP.y, md);
+            if (uCrewP.z < 0.999 && uCrewP.x != uCrewP.y) mk = mix(crewCell(uCrewP.x, md), mk, uCrewP.z);
+            if (mk.a > 0.003) {
+                mk.rgb *= 1.0 + 0.4 * popc + 0.1 * uBeatPulse + 0.2 * uFlash;
+                mk.rgb = mix(mk.rgb, mk.rgb * vec3(0.35, 0.4, 0.7), night * 0.8);
+                col = mix(col, mk.rgb, smoothstep(0.05, 0.75, mk.a) * smoothstep(0.0, 0.6, k));
+            }
+        }
+        float rr = length(md);
+        if (popc > 0.02 && rr < 2.2) {                                                   // Lichtring beim Wechsel
+            float ring = smoothstep(0.22, 0.0, abs(rr - (0.7 + 1.2 * (1.0 - popc))));
+            col += hsv(uCrewQ.z * 0.21 + 0.9, 0.45, 1.0) * ring * popc * 0.55 * k;
+        }
     }
     // ---- Wolkenflausch vor dem Halsansatz (der Hals verschwindet in der Wolke)
     {
