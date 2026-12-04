@@ -8,7 +8,7 @@
     .venv/bin/python scripts/trip_assets.py atlas AUS.png BOGEN.png SPALTEN REIHEN ZELLE [SPLIT]   (beliebiger Bogen, z. B. Moorsee)
     .venv/bin/python scripts/trip_assets.py plate AUS.png BILD.png  (Vollbild, max. 1920 breit)
     .venv/bin/python scripts/trip_assets.py grid AUS.png BOGEN.png SPALTEN REIHEN ZELLE [SPLIT]    (Bogen mit Raster, Reihenfolge bleibt; Auge des Waldes)
-    .venv/bin/python scripts/trip_assets.py slice AUS.png BOGEN.png SPALTEN REIHEN ZELLE          (gleich große Zellen schneiden, Fußpunkt unten; Animationen)
+    .venv/bin/python scripts/trip_assets.py slice AUS.png BOGEN.png SPALTEN REIHEN ZELLE [1]      (gleich große Zellen schneiden, Fußpunkt unten; Animationen; 1 = schwarze Löcher in den Figuren öffnen)
 Wesen-Bogen: 5 Spalten x 4 Reihen auf Schwarz, jede Zelle wird einzeln freigestellt (gefüllte Fläche).
 Symbol-Bogen: viele kleine Objekte auf Schwarz, Zusammenhangskomponenten, größte zuerst.
 Braucht numpy, pygame, scipy (nur zum Erzeugen).
@@ -128,7 +128,29 @@ def grid(out_path: str, path: str, cols: int, rows: int, cell: int, split: int =
     print(f"Raster {out_path}: {len(items)} Objekte in {cols}x{rows} Zellen à {cell} px")
 
 
-def slice_sheet(out_path: str, path: str, cols: int, rows: int, cell: int, pad: int = 4) -> None:
+def punch_holes(rgb: np.ndarray, alpha: np.ndarray, black: int = 9, min_area: int = 70) -> np.ndarray:
+    """Gefüllte Silhouette nachbessern: eingeschlossene Flächen in reinem Schwarz (Donutloch, Lücke zwischen
+    Kirschstielen, Blick durchs Golfcart) werden wieder durchsichtig, und ein dunkler Leuchtsaum am Rand läuft weich
+    aus statt als schwarzer Hof stehen zu bleiben. Dunkle Teile der Figur (Fell, Schatten) sind nie reines Schwarz
+    und bleiben."""
+    lum = rgb.astype(int).max(axis=2)
+    lab, n = ndimage.label(lum <= black)
+    if n:
+        area = ndimage.sum(np.ones_like(lab), lab, index=np.arange(1, n + 1))
+        bg = np.isin(lab, 1 + np.where(area >= min_area)[0])
+    else:
+        bg = np.zeros_like(lum, dtype=bool)
+    bg |= alpha < 16
+    near = ndimage.binary_dilation(bg, iterations=7) & ~bg
+    ramp = np.clip((lum - black) / 34.0, 0.0, 1.0)
+    out = alpha.astype(np.float32) / 255.0
+    out[bg] = 0.0
+    out[near] = np.minimum(out[near], ramp[near])
+    out = np.minimum(out, ndimage.gaussian_filter(np.where(bg, 0.0, 1.0).astype(np.float32), 0.7) * 1.6)
+    return (np.clip(out, 0.0, 1.0) * 255).astype(np.uint8)
+
+
+def slice_sheet(out_path: str, path: str, cols: int, rows: int, cell: int, pad: int = 4, holes: int = 0) -> None:
     """Bogen in gleich große Zellen schneiden (ohne Objektsuche): jede Zelle einzeln freistellen (weißer oder
     schwarzer Hintergrund, Alpha) und in die Zielzelle einpassen. Für Animationsbögen, bei denen Spritzer oder
     Sockel sonst als eigene Objekte zählen würden (Froschsprung, Zwerge)."""
@@ -140,6 +162,8 @@ def slice_sheet(out_path: str, path: str, cols: int, rows: int, cell: int, pad: 
         for c in range(cols):
             sub = surf.subsurface((int(c * cw), int(r * ch), int(cw), int(ch))).copy()
             rgb, alpha = derive_alpha(sub, connected=True)
+            if holes:
+                alpha = punch_holes(rgb, alpha)
             ys, xs = np.where(alpha > 16)
             if len(ys) == 0:
                 continue
@@ -170,8 +194,9 @@ def cut_sheet(out_path: str, path: str, cols: int, rows: int, cw: int, ch: int, 
               pad: int = 4) -> None:
     """Bogen in gleich große Zellen schneiden, Zielzelle cw x ch (auch rechteckig). trim=0: der ganze Zellenausschnitt
     wird nur skaliert (gleiche Lage/Größe in allen Zellen, z. B. ein Kopf in vielen Gesten); trim=1: Inhalt freistellen
-    und zentriert einpassen (Masken, Teile). mode "fill" = gefüllte Silhouette (Köpfe, Masken), "glow" = Alpha aus der
-    Helligkeit (Neonteile mit Lücken)."""
+    und zentriert einpassen (Masken, Teile). mode "fill" = gefüllte Silhouette (Köpfe, Masken), "fillh" = dasselbe,
+    aber eingeschlossenes reines Schwarz wird wieder durchsichtig, "glow" = Alpha aus der Helligkeit (Neonteile mit
+    Lücken)."""
     surf = pygame.image.load(path).convert_alpha()
     W, H = surf.get_size()
     sw, sh = W / cols, H / rows
@@ -179,9 +204,11 @@ def cut_sheet(out_path: str, path: str, cols: int, rows: int, cw: int, ch: int, 
     for r in range(rows):
         for c in range(cols):
             sub = surf.subsurface((int(c * sw), int(r * sh), int(sw), int(sh))).copy()
-            if mode == "fill":
+            if mode in ("fill", "fillh"):
                 rgb = pygame.surfarray.array3d(sub).transpose(1, 0, 2).copy()
                 alpha = fill_alpha(rgb)
+                if mode == "fillh":                 # Lücken in reinem Schwarz (zwischen Zügel und Hals) wieder öffnen
+                    alpha = punch_holes(rgb, alpha, min_area=40)
             else:
                 rgb, alpha = derive_alpha(sub, connected=False)
             if trim:
@@ -277,7 +304,8 @@ def main() -> int:
     elif cmd == "symbols":
         symbols(sys.argv[2])
     elif cmd == "slice":        # slice AUSGABE.png BOGEN.png SPALTEN REIHEN ZELLE  (gleich große Zellen, unten bündig)
-        slice_sheet(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]))
+        slice_sheet(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]),
+                    holes=int(sys.argv[7]) if len(sys.argv) > 7 else 0)
     elif cmd == "cut":
         cut_sheet(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]), int(sys.argv[7]),
                   int(sys.argv[8]) if len(sys.argv) > 8 else 0, sys.argv[9] if len(sys.argv) > 9 else "fill")

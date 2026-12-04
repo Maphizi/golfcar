@@ -12,10 +12,19 @@ OUT=assets/rainbow
 mkdir -p "$OUT" assets/taxi/rainbow
 T="$PY scripts/trip_assets.py"
 f() { [ -s "$RAW/$1.png" ] && echo "$RAW/$1.png" || { [ -s "$RAW/$1.webp" ] && echo "$RAW/$1.webp"; } || { [ -s "$RAW/$1.jpg" ] && echo "$RAW/$1.jpg"; }; }
-plate() { s=$(f "$1"); [ -n "$s" ] && $T plate "$OUT/$2" "$s" 2>/dev/null | tail -1 || echo "  fehlt: $1"; }
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+C="$PY scripts/sheet_clean.py"
+# plate: Vollbild; einzelne Störzeilen (Naht des Generators) werden vorher aufgefüllt
+plate() { s=$(f "$1"); [ -n "$s" ] || { echo "  fehlt: $1"; return; }
+  $C line "$s" "$TMP/$1.png" 2>/dev/null | grep -v ': \[\]$' | tail -1; [ -s "$TMP/$1.png" ] && s="$TMP/$1.png"
+  $T plate "$OUT/$2" "$s" 2>/dev/null | tail -1; }
 cut() { s=$(f "$1"); [ -n "$s" ] && $T cut "$OUT/$2" "$s" $3 $4 $5 $6 $7 $8 2>/dev/null | tail -1 || echo "  fehlt: $1"; }
 grid() { s=$(f "$1"); [ -n "$s" ] && $T grid "$OUT/$2" "$s" $3 $4 $5 $6 2>/dev/null | tail -1 || echo "  fehlt: $1"; }
-slice() { s=$(f "$1"); [ -n "$s" ] && $T slice "$OUT/$2" "$s" $3 $4 $5 2>/dev/null | tail -1 || echo "  fehlt: $1"; }
+# slice NAME ZIEL SPALTEN REIHEN ZELLE [REIHEN_IM_ROHBILD]: Rasterlinien/Kästen des Generators vorher entfernen
+# (sheet_clean.py), dann schneiden und schwarze Löcher in den Figuren öffnen
+slice() { s=$(f "$1"); [ -n "$s" ] || { echo "  fehlt: $1"; return; }
+  $C grid "$s" "$TMP/$1.png" $3 ${6:-$4} $4 >/dev/null 2>&1 && [ -s "$TMP/$1.png" ] && s="$TMP/$1.png"
+  $T slice "$OUT/$2" "$s" $3 $4 $5 1 2>/dev/null | tail -1; }
 # scale NAME ZIEL BREITE HOEHE (ohne Freistellen)
 scale() { s=$(f "$1"); [ -n "$s" ] && $PY - "$s" "$2" "$3" "$4" <<'PYEOF' 2>/dev/null || echo "  fehlt: $1"
 import sys, pygame
@@ -26,10 +35,10 @@ PYEOF
 }
 echo "== Regenbogenrutsche =="
 for i in 0 1 2 3 4 5; do plate ride_realm_$i ride_realm_$i.png; done
-cut ride_rider ride_rider.png 4 1 512 512 0 fill      # ganzer Zellenausschnitt, gleiche Lage in jeder Zelle
+cut ride_rider ride_rider.png 4 1 512 512 0 fillh     # ganzer Zellenausschnitt, gleiche Lage in jeder Zelle
 slice ride_traffic ride_traffic.png 8 2 192
 slice ride_side ride_side.png 8 2 256
-slice ride_items ride_items.png 8 2 128
+slice ride_items ride_items.png 8 2 128 3            # Rohbild hat eine dritte Reihe (Doppel der zweiten)
 slice ride_flyers ride_flyers.png 8 2 192
 cut ride_donut ride_donut.png 1 1 768 768 0 glow      # Alpha aus der Helligkeit: das Loch bleibt frei
 echo "== Zuckerwattestrudel =="
