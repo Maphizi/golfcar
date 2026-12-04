@@ -470,6 +470,20 @@ Gegenschlag im Takt), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönun
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 
+### Die Crew (`visualizers/engine/crew.py`, `config/crew.toml`, Runde 2)
+Marcs Kumpels als Trickfilmfiguren im Einhorn-Strampler. `config/crew.toml` `[[crew]]` je Person `id`, `name`, `nick`, `line`
+(Eigenheit für Einblendungen), `suit` (Farbe); Reihenfolge = Reihe in den Bögen. Rohbilder des Bots `assets/rainbow/raw/
+crew_<id>_heads.png` / `crew_<id>_body.png` (je 4 Bilder nebeneinander auf Schwarz, erzeugt aus den Fotos; die Fotos selbst
+kommen NICHT ins Repo, es ist öffentlich), `scripts/crew_assets.py` (aus `rainbow_assets.sh`) baut `crew_heads.png` (4 x n à
+256: 0 lächelt, 1 lacht, 2 erschrocken, 3 zwinkert), `crew_body.png` (4 x n à 256x384, Fußpunkt unten: 0 winkt, 1 jubelt,
+2 sitzt, 3 reitet von hinten) und den Casino-Bogen `assets/slots/candy_crew.png` (Köpfe + Golfcart/Donut/Krone aus den
+Rutschen-Bögen, letzte Kachel = alle zusammen). `crew.load()` (gecacht) liefert `Crew` (`members` nur mit gefüllter Reihe,
+`rows`, `heads`/`body` als RGBA, `pick(rng, avoid, body)`); `Member` `row`, `name`, `nick`, `line`, `color`, `head(col)`/
+`body(col)` = Zelle Spalte + 4 x Reihe. Ohne Bögen ist die Crew leer und alle Szenen laufen wie ohne (`KITT_NO_CREW=1` zum
+Testen). Platzhalter: `rainbow_placeholders.py` `crew_sheets()`. Bögen des Generators säubert `scripts/sheet_clean.py`
+(`grid`: Rasterlinien bzw. schwarze Kästen auf Weiß, überzählige Reihen; `line`: Störzeilen in Vollbildern), `trip_assets.py
+slice … 1` / `cut … fillh` öffnen eingeschlossenes reines Schwarz in den Figuren (`punch_holes`).
+
 ### Regenbogenrutsche (`visualizers/scenes/rainbowride.py`, Taste 2)
 Ritt auf dem Einhorn über eine Regenbogenbahn; anders als Neonfahrt/Zeitsprung ist die Bahn NICHT im Bild, der Shader rechnet
 sie als Pseudo-3D-Strecke (Welteinheiten: Kamerahöhe 1, `ROAD_W` 1.35 halbe Breite, `V` 16 Einheiten/s bei Tempo 1): Mitte
@@ -551,6 +565,8 @@ EINHORNSTALL `candy_stable.png`, WOLKENBÄCKEREI `candy_bakery.png`, Jackpot = R
 (Bonbon): Zuckerstangen-Walzenband, Konfetti (`rain` Stil 4) bei jedem Gewinn, Luftballons bei großem, Jackpot = das Einhorn
 galoppiert (`assets/rainbow/hero_unicorn_fig.png` 8x1 à 192, der Shader zählt die acht Phasen selbst) mit Regenbogenspur über
 die Walzen, Drop = Regenbogenwelle. Die Zukunft-Zweige im Shader sind seitdem auf `uStyle` 3 begrenzt (`> 2.5 && < 3.5`).
+Vierter Automat DIE CREW (`candyslots.crew_machine()`, nur wenn Crew und `candy_crew.png` da sind): Symbole = Namen der Crew,
+Sprüche mit den Namen, Jackpot = DIE GANZE CREW.
 Test: `python -m visualizers.engine candyslots --test-signal` (Jackpot erzwingen: `--uniform uState=2 --uniform uStateT=2.6
 --uniform uWin=3 --uniform uWinMask=7`).
 
