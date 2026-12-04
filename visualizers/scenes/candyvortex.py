@@ -185,7 +185,7 @@ class Controller:
         self.last_throw_name = self.throws[slot].name
         self.last_throw_t = now
         self._led_event("candyvortex_throw", now + 3.0)
-        log.info("Geworfen: %s von %s%s", self.throws[slot].name, side, " (von selbst)" if auto else "")
+        log.info("Geworfen: %s von %s%s", self.throws[slot].name, "links" if side == "left" else "rechts", " (von selbst)" if auto else "")
 
     def swarm(self, auto: bool = False) -> None:
         now = time.monotonic()

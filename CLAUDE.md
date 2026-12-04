@@ -469,6 +469,26 @@ Mitte), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 
+### Zuckerwattestrudel (`visualizers/scenes/candyvortex.py`, Taste 3 / Schwarzes Loch)
+Wie Der Kern: `Throw` (Zelle 0-23 aus `vortex_objects.png` 6x4 à 192, `NAMES`), `SLOTS` 3, `THROW_SECONDS` 40-60 -> `uThrow0..2`
+(Fortschritt, Zelle, Seite, Seed) / `uThrowPar0..2` (Drehsinn, rückwärts, Starthöhe). Die Watte rechnet der Shader (kein Bild):
+`swirlPos` dreht mit `uSpinT` (innen schneller), `billow`/`puffAt` = Knäuel mit Relief, `threadsAt` Fäden, `cottonEdge` flauschiger
+Rand mit Fusseln, Trichter in der Mitte, Glitzer mit den Höhen; rosa/hellblau, `uHue` + `HUE_STEP` alle 8 Beats, pulst mit dem Bass.
+Schüssel `[scenes.candyvortex] center`, `radius` (Bildhöhen-Einheiten), `squash` (Ellipse) -> `uCenter`, `uRadius`, `uSquash`.
+Wurf: erst fliegt das ganze Objekt an, dann zieht der Shader es als Streifenband bis 3 Windungen um die Schüssel (ein Texturzugriff
+je Windung). Füllstand `uFill` (`FILL_START` 0.9, `FILL_MIN` 0.62 .. `FILL_MAX` 1.35): jedes verschluckte Objekt `_swallowed()` +
+`FILL_PER_OBJECT` 0.1, Konfetti + `FILL_PER_SWARM`; voll = Umkehrung von selbst. `uVariant` = (Variante, vorige, Mix): 0 Zuckerwatte,
+1 Regenbogenspirale, 2 Bonbonwirbel (`VARIANT_WEIGHTS` 3/2/1, Wechsel alle 30-60 s). Automatik: `auto_throw` 8-20 s (Energie > 0.3),
+`auto_swarm` 60-120 s, `auto_eject` 150-280 s. Beat = Zuckerring `uRing0..5` (rot-weiß gedreht) + Lauflicht der Lampen `uStep/
+uStepPhase/uPattern`, Bass-Schlag > `SHOCK_BASS` = Puffwelle `uShock0..2`, Drop = `uFlash`, Farbsprung, Halle türkis `uHallT`
+(`HALL_SECONDS` 7), Drehsinn kehrt um, Regenbogenstrahl. LINKS/RECHTS werfen, OBEN Konfettikanone `uSwarmT` (`candy_bits.png` 8x2 à
+128 + Papierschnipsel, `SWARM_SECONDS` 26), UNTEN Umkehrung `uEjectT` (`EJECT_SECONDS` 8: Stau bis `EJECT_BURST_AT` 1,2 s, Druckring,
+Fontäne, Bonbonregen, Bänder wickeln sich 5x schneller ab), ENTER Regenbogenstrahl `uBeamT` (`BEAM_SECONDS` 3), SPACE/BACKSPACE `uZoom`.
+Overlays: je Wurf "NAME - WIRD ANGESAUGT / NN % ZU WATTE GEDREHT / KOMMT WIEDER RAUS", "SCHÜSSEL NN % VOLL · HEUTE VERSPONNEN: n".
+WLED `candyvortex`, `candyvortex_throw`, `candyvortex_eject`, `candyvortex_beam`; `led_state()`: `flow`, `sat`, `level`, `sparkle`,
+`burst_t0`, `hue`, `inward` (Programm `candy`). Fehlende Bilder: Watte läuft trotzdem.
+Test: `python -m visualizers.engine candyvortex --test-signal --demo`.
+
 ### Das Einhorn (`visualizers/scenes/unicorn.py`, Taste 4 / HAL)
 Wie Das Orakel, aber eine feste Figur auf der Bühne `unicorn_scene.png`: EIN Kopf mit 32 Gesten `unicorn_main.png` 8x4 à
 256x288 (`GESTURE_NAMES`) im Rahmen `frame` über `uHeadA/uHeadB/uHeadMix/uHeadPop` (`set_pose`), Hals löst sich in

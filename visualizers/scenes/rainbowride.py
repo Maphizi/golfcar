@@ -77,6 +77,7 @@ CANDY_SECONDS = 12.0
 STARS_SECONDS = 12.0
 CONFETTI_SECONDS = 5.0
 STUMBLE_SECONDS = 1.2
+GREY_BEFORE, GREY_AFTER = 14.0, 24.0  # Graustück der Bahn vor und hinter dem Farbdieb (Welteinheiten)
 TREASURE_NAMES = ["STERN", "HERZ", "DONUT", "LOLLI", "JUWEL", "CUPCAKE", "KIRSCHEN", "KRONE"]
 TREASURE_VALUE = [1, 2, 3, 3, 5, 5, 2, 10]
 OBSTACLE_NAMES = ["GEWITTERWOLKE", "BANANENSCHALE", "KAUGUMMI", "GRUMMELKATZE", "EISKUGEL", "KAKTUS", "BAUKLÖTZE", "GLITZERSCHLEIM"]
@@ -192,6 +193,7 @@ class Controller:
         self.thief: Sprite | None = None
         self.grey_k = 0.0
         self.gate_t0 = -10.0
+        self.grey_seg: tuple[float, float] | None = None
         self.gate_swapped = True
         self.realm_next = self.realm
         self.realm_shown_t0 = -10.0
@@ -581,11 +583,15 @@ class Controller:
         vel = (self.lane - lane_prev) / max(dt, 1e-3)
         self.lane_vel += (vel - self.lane_vel) * min(1.0, dt / 0.15)
         # Farbdieb: Graustück der Bahn (relativ zur Kamera), Sättigung für die LEDs
-        grey = (0.0, -1.0)
+        # Das Graustück bleibt liegen, auch wenn der Dieb schon hinter uns ist, bis wir darüber hinweg sind
         if self.thief is not None:
-            z = self.thief.s - self.dist
-            grey = (z - 5.0, z + 16.0)
-        self.grey_k += ((1.0 if self.thief is not None and grey[0] < 14.0 else 0.0) - self.grey_k) * min(1.0, dt / 1.2)
+            self.grey_seg = (self.thief.s - GREY_BEFORE, self.thief.s + GREY_AFTER)
+        grey = (0.0, -1.0)
+        if self.grey_seg is not None:
+            grey = (self.grey_seg[0] - self.dist, self.grey_seg[1] - self.dist)
+            if grey[1] < 0.0:
+                self.grey_seg, grey = None, (0.0, -1.0)
+        self.grey_k += ((1.0 if self.grey_seg is not None and grey[0] < 8.0 else 0.0) - self.grey_k) * min(1.0, dt / 1.0)
         # Ereignisse
         if self.riding and now >= self.next_event_at and now - self.gate_t0 > GATE_LEN + 3.0:
             kinds = list(range(len(EVENTS)))
@@ -721,6 +727,6 @@ class Controller:
             out.append(("DIE WELT STEHT KOPF", 0.022, 0.5, 0.06, sky, 0.7))
         if now - self.donut_flash_t0 < 1.5:
             out.append(("MITTEN DURCH!  +5", 0.035, 0.5, 0.5, (255, 255, 255), 1.0 - (now - self.donut_flash_t0) / 1.5))
-        if self.thief is not None and self.grey_k > 0.3:
-            out.append(("DER FARBDIEB SAUGT DIE BAHN LEER", 0.022, 0.5, 0.12, (200, 200, 205), 0.8 * self.grey_k))
+        if self.grey_k > 0.3:
+            out.append(("DER FARBDIEB SAUGT DIE BAHN LEER", 0.022, 0.5, 0.12, (255, 255, 255), 0.85 * self.grey_k))
         return out

@@ -252,7 +252,7 @@ void main() {
     vec3 plate = col;
     float lum = max(col.r, max(col.g, col.b));
     // Halle: nach dem Drop umgefärbt
-    col = hueShift(col, 2.6 * uHallT);                       // Farbkreis-Drehung klingt ab (kein Grauschleier)
+    col = hueShift(col, -2.6 * uHallT);                       // Farbkreis-Drehung klingt ab (kein Grauschleier)
     // ---- Zuckerringe (Beat): rot-weiß gedrehte Reifen laufen von der Schüssel durch die Halle
     float wave = 0.0;
     vec3 ringC = vec3(0.0);
