@@ -179,7 +179,7 @@ Zwei Elemente: links Missionslogo (`mission.png`) mit schwebenden Figuren (`spri
 Kreisel in den Augen (`eyes`, `eye_r` in themes.toml), Glitch, Hologramm. Bildsätze je Thema: `assets/taxi/<dir>/`.
 
 ## Themen (`launcher/theme.py`, `config/themes.toml`)
-Vier Themen: `spacetaxi` (default), `green`, `future`, `cyber`; je `dir` unter assets/taxi/ (mission.png, sprites.png, driver.png),
+Fünf Themen: `spacetaxi` (default), `green`, `future`, `cyber`, `rainbow`; je `dir` unter assets/taxi/ (mission.png, sprites.png, driver.png),
 `eyes`/`eye_r`, `missions`, `driver_title`, `color_a` = Farbe des Scheins. `theme.content()` liefert den Inhaltssatz
 ("space" = die Weltraum-Programme).
 
@@ -238,7 +238,7 @@ Automat (`"reels"` im Theme-Dict, `MAX_REELS` 5, `uReel0..4` = Position/Drehzahl
 = Mega (`uWinMask` je Walze, `uWinLine`). Tasten: ENTER/SPACE drehen, LINKS/RECHTS Automat (`ST_THEME`), OBEN/UNTEN Einsatz
 (`STAKES`). Themenrahmen `assets/slots/<FRAME>` (1920x1080, Mitte reines Schwarz, `load_frame` Luma-Key mit weichem Rand,
 `uFrameTex/uFrameOK`, `KITT_SLOTS_FRAME=<pfad>` zum Testen), Rahmenlichter pulsen zum Bass, Lauflicht `uStep/uStepPhase/
-uPattern`, Höhen funkeln, Drop `uFlash` + `drop_boost`, Stille dimmt. Stil `uStyle` 0 Space / 1 Natur / 2 Cyber / 3 Zukunft
+uPattern`, Höhen funkeln, Drop `uFlash` + `drop_boost`, Stille dimmt. Stil `uStyle` 0 Space / 1 Natur / 2 Cyber / 3 Zukunft / 4 Bonbon
 (Gewinn-Effekte: Goldregen; Glühwürmchen/Fuchs/Lichthirsch; Chips/Samurai/Neon-Explosion; Dollar/Feuerspuren/Professor/
 Zeitmaschine/Sepia), Figuren `uFigTex`/`uFig`. Themen-Controller sind Klassenattribute (`THEMES, LED, STAKES, CURRENCY,
 FRAME, FIGURES, FIG_CELLS, STYLE, COUNTER, SEED_BASE`). Bögen 768x510 (3x3 à 256x170) unter `assets/slots/`, neue Bögen und
@@ -252,6 +252,7 @@ Bild-Cache (`images.derived`, `load_frame`/`_sheet_tiles`, `warm_cache.py` wärm
 | `forestslots` | green | 4 | `forest_frame.png` | `FOREST`: PILZAUTOMAT `forest.png`, TIERE DES WALDES `forest_animals.png`, WALDGEISTER `forest_magic.png` |
 | `cyberslots` | cyber | 5 | `cyber_frame.png` | `CYBER`: PACHINKO `cyberslots_symbols.png`, KONZERN `cyber_konzern.png`, NETZGEISTER `cyber_netzgeister.png` |
 | `almanacslots` | future | 3 | `future_frame.png` | `FUTURE`: ALMANACH `almanac_symbols.png`, WILDER WESTEN `future_1885.png`, ZUKUNFT 2015 `future_2015.png` |
+| `candyslots` | rainbow | 3 | `candy_frame.png` | `CANDY`: SÜSSWARENLAND `candy_sweets.png`, EINHORNSTALL `candy_stable.png`, WOLKENBÄCKEREI `candy_bakery.png` |
 
 Test: `python -m visualizers.engine <slots|forestslots|cyberslots|almanacslots> --test-signal`.
 
@@ -443,6 +444,39 @@ der Gigawatt-Phase stärker), Drop = alle morphen; Zeitmaschine beim Hilferuf mi
 `uPhoto = [x, y, w]` mit `uFade` (= `fade_s`, folgt `fade` weich: Foto löst sich von oben nach unten in leeres Fotopapier auf, unruhige bläulich flimmernde Kante mit Funken, Rest vergilbt), Hand prozedural `uHand`. LINKS/RECHTS `ANTIDOTES` (`uRelief`), OBEN `uRebootT`,
 UNTEN `uPhotoView`, ENTER `uHelpT` (Zeitmaschine `uCar` + Professor `uProf` aus `clocktower_figures.png`), SPACE/BACKSPACE
 `uShock`. Beat `uCut`, Gigawatt-Blitze `uBolt`, `WHISPERS`. Test: `python -m visualizers.engine paradox --test-signal --demo`.
+
+## Thema REGENBOGENLAND (`rainbow`, ersetzt Tasten 2-7)
+`themes.toml` `modes = { viz_psychedelic = "rainbowride", blackhole = "candyvortex", hal = "unicorn", slots = "candyslots",
+campfire = "cloudmeadow", error = "greyland" }`, Stimme `de_DE-ramona-low` (`announce.toml` `[themes.rainbow]`, höher, schnell,
+Märchenhall). Plan, Bildliste und Prompts: `docs/rainbow_plan.md` (ein Stil für alle Bilder: 3D-Animationsfilm, kein Foto;
+roter Faden: der FARBDIEB stiehlt die Farben, auf Taste 7 gewinnt er). Bilder vom Bot nach `assets/rainbow/raw/`,
+`scripts/rainbow_assets.sh` baut daraus die Atlanten unter `assets/rainbow/`, den Taxi-Bildsatz `assets/taxi/rainbow/` und die
+Casino-Bögen `assets/slots/candy_*.png` (Formate stehen im Skript). `needs = "assets/taxi/rainbow/driver.png"` im Thema:
+`theme.selectable()` (Taxistand) blendet ein Thema aus, solange die Datei fehlt; über `KITT_THEME=rainbow` / `kittctl <modus>`
+läuft es trotzdem. Testbilder ohne Bot: `scripts/rainbow_placeholders.py` (bunte Formen in denselben Formaten, NICHT committen;
+`assets/rainbow/*.png` und `assets/slots/candy_*.png` stehen dafür lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
+Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
+Aktionen `launcher/actions.py`. Hupe/Effekte `rainbow_*` in `sfx_build.py` (Fahrradklingel, Spielzeughupe, Feenstaub,
+Rutschpfeife, Boing; neue Themen in `main()` ans Ende, sonst ändern sich die älteren Klänge über den gemeinsamen
+Zufallsgenerator) und `sfx_fetch.py` (Wiehern, Toy Honk, Magic Spell, Wand, Boing). Die Crew (Marcs Kumpels, Fotos folgen)
+ist als Runde 2 im Plan vorgesehen: Reiter, Wurfobjekte, Masken des Einhorns, vierter Automat, Picknickgäste, Vermisstenplakate.
+LED: Programm `candy` (`ledstream._candy`, alle Szenen außer dem Casino): Bonbon-Regenbögen aus sieben satten Streifen à
+`CANDY_BAND` 17 LEDs (`RAINBOW7`), wandern von vorne nach hinten mit `flow` der Szene + Eigenbewegung + einem Streifen je Beat.
+`led_state()` der Szenen (alles optional): `flow` (Kettenlängen), `speed` (Glitzer zieht als Streifen), `sat`, `grey` (7 Werte
+= wie tot jede Farbe ist, Grauland), `level`, `sparkle`, `burst_t0` (Regenbogenstoß von der Mitte; ohne den Schlüssel beim
+Drop), `inward` (Streifen laufen zur Mitte, Strudel), `bands` (Pegel je Farbe, Einhorn), `heart` (roter Herzschlag in der
+Mitte), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow_dawn|day|sunset|night` mit Wolken, EIN
+stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
+rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
+
+### Lollipop-Casino (`visualizers/scenes/candyslots.py`, Taste 5 / Slots)
+Dünne Unterklasse der Slotmaschine: drei Walzen, Rahmen `candy_frame.png`, Automaten `CANDY` (SÜSSWARENLAND `candy_sweets.png`,
+EINHORNSTALL `candy_stable.png`, WOLKENBÄCKEREI `candy_bakery.png`, Jackpot = Regenbogen), Einsatz in Bonbons, `uStyle` 4
+(Bonbon): Zuckerstangen-Walzenband, Konfetti (`rain` Stil 4) bei jedem Gewinn, Luftballons bei großem, Jackpot = das Einhorn
+galoppiert (`assets/rainbow/hero_unicorn_fig.png` 8x1 à 192, der Shader zählt die acht Phasen selbst) mit Regenbogenspur über
+die Walzen, Drop = Regenbogenwelle. Die Zukunft-Zweige im Shader sind seitdem auf `uStyle` 3 begrenzt (`> 2.5 && < 3.5`).
+Test: `python -m visualizers.engine candyslots --test-signal` (Jackpot erzwingen: `--uniform uState=2 --uniform uStateT=2.6
+--uniform uWin=3 --uniform uWinMask=7`).
 
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)
 ENTER = Flug starten, Flug endet NUR per Kippschalter (SPACE oder BACKSPACE im Flug = Ankunft), nie von selbst
