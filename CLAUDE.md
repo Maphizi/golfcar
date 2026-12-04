@@ -187,7 +187,7 @@ Zwei Elemente: links Missionslogo (`mission.png`) mit schwebenden Figuren (`spri
 Kreisel in den Augen (`eyes`, `eye_r` in themes.toml), Glitch, Hologramm. Bildsätze je Thema: `assets/taxi/<dir>/`.
 
 ## Themen (`launcher/theme.py`, `config/themes.toml`)
-Fünf Themen: `spacetaxi` (default), `green`, `future`, `cyber`, `rainbow`; je `dir` unter assets/taxi/ (mission.png, sprites.png, driver.png),
+Sechs Themen: `spacetaxi` (default), `green`, `future`, `cyber`, `rainbow`, `xmas`; je `dir` unter assets/taxi/ (mission.png, sprites.png, driver.png),
 `eyes`/`eye_r`, `missions`, `driver_title`, `color_a` = Farbe des Scheins. `theme.content()` liefert den Inhaltssatz
 ("space" = die Weltraum-Programme).
 
@@ -686,6 +686,54 @@ VON / <NAME>". Einblendungen `_crew_say`: "<NAME> IST JETZT GRAU" (Farbe um Farb
 `KITT_GREYLAND_PHASE=0..3` = Startphase, `KITT_GREYLAND_TEST=left,right,up,down,enter,space,drop` löst nach 1,5 s Tasten aus,
 `--uniform uKontra=1` / `-1` hält den Gegenschlag fest; Demo = 3,5x schneller und alle 4 s eine Taste.
 Test: `python -m visualizers.engine greyland --test-signal --demo`.
+
+## Thema WEIHNACHTEN (`xmas`, ersetzt Tasten 2-7)
+Marc, 04.12.: "Wir machen noch das Thema Weihnachten hinterher, weil es so schön war." `themes.toml` `modes = { viz_psychedelic =
+"sleighride", blackhole = "bowle", hal = "santa", slots = "xmasslots", campfire = "fireside", error = "krampus" }`, Stimme
+`de_DE-thorsten-high` tiefer und langsamer mit Hall (`announce.toml` `[themes.xmas]`, der Weihnachtsmann). Plan, Bildliste und
+Prompts: `docs/xmas_plan.md` (derselbe 3D-Animationsfilm-Stil wie das Regenbogenland, damit die Crew in beide Themen passt; roter
+Faden: der KRAMPUS will Weihnachten ausknipsen, auf Taste 7 gewinnt er fast). Jede Szene baut auf der Technik einer
+Regenbogen-Szene auf (gleiche Bildformate), ist aber eine eigene Datei mit eigenem Shader. Bilder vom Bot nach `assets/xmas/raw/`,
+`scripts/xmas_assets.sh` baut daraus die Atlanten unter `assets/xmas/`, den Taxi-Bildsatz `assets/taxi/xmas/` und die Casino-Bögen
+`assets/slots/xmas_*.png` (Formate stehen im Skript; fehlt ein Rohbild, bleibt die vorhandene Datei). `needs =
+"assets/taxi/xmas/driver.png"`: am Taxistand erst wählbar, wenn das Fahrerbild da ist; über `KITT_THEME=xmas` / `kittctl <modus>`
+läuft es schon. Testbilder ohne Bot: `scripts/xmas_placeholders.py` (nutzt `rainbow_placeholders.py`, NICHT committen;
+`assets/xmas/*.png` und `assets/slots/xmas_*.png` stehen lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
+Stand 04.12.: alle sechs Modi laufen mit Platzhaltern, die Bilder des Bots stehen noch aus.
+Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
+Aktionen `launcher/actions.py`. Hupe/Effekte `xmas_*` in `sfx_build.py` (`xmas()`, `xmas_attract()`: Schlittenschellen `_jingle`,
+Glockenspiel `_glock` mit dem Anfang von Jingle Bells, Schneeglitzer, Peitsche, Kirchenglocke; nur synthetisch, kein Eintrag in
+`sfx_fetch.py`).
+Crew: `crewlib.load("xmas")` (`visualizers/engine/crew.py`, `lru_cache` je Variante) nimmt die Köpfe des Regenbogenlands und als
+Figuren `assets/xmas/crew_body.png` (Weihnachtskostüme: 1 Rentier, 2 Elf, 3 Lebkuchenmann, 4 Schneemann, 5 Nussknacker; gleiche
+vier Posen, Spalte 2 sitzt mit Tasse, Spalte 3 fährt von hinten gesehen Rodel), gebaut von `scripts/crew_assets.py --bodies
+assets/xmas/raw assets/xmas/crew_body.png` (aus `xmas_assets.sh`; Rohbilder `assets/xmas/raw/crew_<n>_body.png`, Vorlage für den
+Bot sind die vorhandenen Kopfbilder, keine Fotos nötig). Fehlt der Bogen, kommen die Figuren im Einhorn-Strampler (`crew.costume`
+"" statt "xmas").
+LED: Programm `xmas` (`ledstream._xmas`, alle Szenen außer dem Casino): die Kette ist eine Lichterkette. Grund = zwei Farben der
+Palette im Wechsel als Bänder à `XMAS_BAND` 14 LEDs (`XMAS_PAL`: 0 Rot/Grün, 1 Zuckerstange Rot/Weiß, 2 Gold/Bernstein, 3
+Eisblau/Weiß, 4 Grün/Gold; `palette` gleitet), darauf alle `XMAS_BULB` 7 LEDs eine Birne (`XMAS_FAIRY` Rot, Grün, Gold, Blau
+reihum), jede funkelt in ihrem eigenen Takt; alles wandert von vorne nach hinten mit `flow` + Eigenbewegung + ein halbes Band je
+Beat. `led_state()` der Szenen (alles optional): `flow`, `speed`, `level`, `sparkle`, `burst_t0` (Goldstoß von der Mitte; ohne
+den Schlüssel beim Drop), `palette`, `inward` (Kessel: Bänder laufen zur Mitte, Mitte glüht), `bands` (8 Pegel: Kugeln des
+Weihnachtsmanns, Reihen des Baums), `vivid`, `aurora` (grün-violette Wellen), `snow` (Flocken treiben), `out` (7 Werte: die Kette
+ist in sieben Abschnitte geteilt, ein erloschenes Licht macht seinen Abschnitt finster), `dark` (Krampusnacht: eisiges Blauweiß
+auf `XMAS_DARK_FLOOR` 0.12, Schneeböen, blinzelnde rote Augenpaare; nie fast aus, Lehre aus Grauland), `candle` (eine Kerze in
+der Kettenmitte), `fire` (Kaminzimmer: statt der Bänder warmes Glutlicht über die ganze Kette, vorne heller; die Birnen sind die
+Baumlichter mit Stärke `tree`, `night` dämpft den Grund; Tönung `fireside_day|dusk|eve|night` über `STATE_PROFILE`). `event()` in
+`xmas`: boost/loop/flame/burp/hoho/drop/eject/tree/help = Goldstoß, gate = weiße Welle, throw = `swallow`, dark/silence/storm =
+nichts (kommt aus dem Zustand), kein Drop-Aufheller. Helligkeit in der Simulation (Summe RGB je LED, 784 LEDs): Fahrt 13,
+Kessel 19, Kaminzimmer 13, Krampus hell 21 / finster 17 / Stille 10 (Regenbogenrutsche zum Vergleich 13).
+
+### Bescherung (`visualizers/scenes/xmasslots.py`, Taste 5 / Slots)
+Dünne Unterklasse der Slotmaschine: drei Walzen, Rahmen `xmas_frame.png`, Automaten `XMAS` (PLÄTZCHENDOSE `xmas_cookies.png`,
+WUNSCHZETTEL `xmas_toys.png`, WEIHNACHTSMARKT `xmas_market.png`, Jackpot = goldener Stern), Einsatz in Plätzchen, `uStyle` 5
+(Weihnachten): Walzenband aus Tannensamt mit Goldfäden und Schneekristallen, Schneeflocken und Sterne (`rain` Stil 5) bei jedem
+Gewinn, Geschenke fallen bei großem, Jackpot = der Schlitten fliegt (`assets/xmas/hero_sleigh_fig.png` 8x1 à 192, der Shader
+zählt die acht Galopp-Phasen selbst) mit Sternenschweif im Bogen über die Walzen, Drop = goldene Lichtwelle. Die Bonbon-Zweige im
+Shader sind seitdem auf `uStyle` 4 begrenzt (`> 3.5 && < 4.5`). Vierter Automat DIE CREW (`xmasslots.crew_machine()`, nutzt den
+Bogen `candy_crew.png` des Regenbogenlands). Test: `python -m visualizers.engine xmasslots --test-signal` (Jackpot erzwingen:
+`--uniform uState=2 --uniform uStateT=2.3 --uniform uWin=3 --uniform uWinMask=7`).
 
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)
 ENTER = Flug starten, Flug endet NUR per Kippschalter (SPACE oder BACKSPACE im Flug = Ankunft), nie von selbst
