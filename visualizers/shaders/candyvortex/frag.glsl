@@ -145,7 +145,7 @@ vec4 cotton(vec2 pe, float fill, float t, float live, float beam) {
     vec2 cdir = pe / max(r, 0.01);
     float fuzz = noise(cdir * 17.0 + r * 3.0 + uSeed - uSpinT * 0.2) * 0.6 + noise(cdir * 41.0 + r * 5.0) * 0.4;   // abstehende Fäden
     float wisp = smoothstep(0.5, 0.85, fuzz) * smoothstep(edge + 0.22, edge - 0.02, r);
-    alpha = clamp(max(alpha, wisp * 0.6), 0.0, 1.0);
+    alpha = clamp(max(alpha, wisp * 0.4), 0.0, 1.0);
     if (w2 > 0.001) {                                                                          // Bonbonwirbel: hartes Pfefferminz
         float st = sin(7.0 * (a - uSpinT * 0.8) + 9.0 * r * r + 1.5 * sin(r * 6.0));
         vec3 cc = mix(vec3(1.0, 0.98, 0.97), hueShift(vec3(0.95, 0.12, 0.3), uHue), smoothstep(-0.12, 0.12, st));
@@ -251,8 +251,8 @@ void main() {
     vec3 col = scene(suv);
     vec3 plate = col;
     float lum = max(col.r, max(col.g, col.b));
-    // Halle: nach dem Drop umgefärbt, in der Stille etwas dunkler
-    col = mix(col, hueShift(col, 2.2), 0.6 * uHallT);
+    // Halle: nach dem Drop umgefärbt
+    col = hueShift(col, 2.6 * uHallT);                       // Farbkreis-Drehung klingt ab (kein Grauschleier)
     // ---- Zuckerringe (Beat): rot-weiß gedrehte Reifen laufen von der Schüssel durch die Halle
     float wave = 0.0;
     vec3 ringC = vec3(0.0);

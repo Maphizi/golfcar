@@ -83,7 +83,7 @@ vec4 candyLayer(vec2 q, float t, float cols, float speed, float seed, float amou
     if (h > amount) return vec4(0.0);
     vec2 f = vec2(fract(gx), fract(gy)) - 0.5;
     f -= (vec2(hash12(id + 7.1), hash12(id + 9.3)) - 0.5) * 0.35;
-    vec2 d = rot(t * (h - 0.5 * amount) * 6.0 + h * 40.0) * f / 0.3;
+    vec2 d = rot(t * (h - 0.5 * amount) * 6.0 + h * 40.0) * f / 0.26;
     return cell(uBitsTex, uBitsSize, floor(hash12(id + 2.2) * 16.0), 8.0, 2.0, vec2(128.0), d);
 }
 
@@ -189,14 +189,14 @@ void main() {
             rc += vec3(1.0, 1.0, 0.9) * star(gd, 0.13) * gl * (0.3 + 0.9 * uHighS) * smoothstep(34.0, 3.0, z);
             // Beat-Welle läuft die Bahn entlang nach vorn
             float wz = 2.0 + uBeatAge * 46.0;
-            rc += vec3(1.0, 0.95, 0.9) * exp(max(-sq((z - wz) / (1.5 + 0.08 * wz)), -60.0)) * 0.4 * uLive * max(0.0, 1.0 - uBeatAge * 1.4);
+            rc += vec3(1.0, 0.95, 0.9) * exp(max(-sq((z - wz) / (1.2 + 0.08 * wz)), -60.0)) * 0.28 * uLive * max(0.0, 1.0 - uBeatAge * 1.4);
             // Glitzerkante: goldene und weiße Blöcke im Wechsel
             float rim = smoothstep(ROAD_W - 0.13, ROAD_W - 0.11, al);
             vec3 rimc = mix(vec3(1.0, 0.82, 0.3), vec3(1.0), step(0.5, fract(s / 2.0))) * (0.95 + 0.4 * uBassS);
             rimc += vec3(1.0) * step(0.9, hash12(floor(vec2(sign(lat) * 3.0, s * 6.0)))) * (0.4 + uHighS);
             rc = mix(rc, rimc, rim);
             // Nacht: die Bahn leuchtet selbst
-            rc *= 1.0 + 0.25 * uNight;
+            rc *= 1.0 + 0.12 * uNight;
             // Farbdieb: ein Stück Bahn ist grau und stumpf
             if (uGrey.y > 0.0) {
                 float gk = smoothstep(uGrey.x - 2.0, uGrey.x + 1.0, z) * smoothstep(uGrey.y + 2.0, uGrey.y - 1.0, z);
@@ -322,9 +322,9 @@ void main() {
     }
     // ---- Bonbonregen (zwei Lagen) und Konfettikanone (Rechtecke, schießen hoch und rieseln)
     if (uCandyK > 0.01) {
-        vec4 c1 = candyLayer(q, t, 7.0, 0.42, 1.0, 0.45 * uCandyK);
+        vec4 c1 = candyLayer(q, t, 7.0, 0.42, 1.0, 0.32 * uCandyK);
         col = mix(col, c1.rgb, c1.a * 0.95);
-        vec4 c2 = candyLayer(q + 3.7, t, 4.5, 0.62, 5.0, 0.4 * uCandyK);
+        vec4 c2 = candyLayer(q + 3.7, t, 4.5, 0.62, 5.0, 0.26 * uCandyK);
         col = mix(col, c2.rgb, c2.a);
     }
     if (uConfT >= 0.0) {

@@ -502,6 +502,28 @@ die Walzen, Drop = Regenbogenwelle. Die Zukunft-Zweige im Shader sind seitdem au
 Test: `python -m visualizers.engine candyslots --test-signal` (Jackpot erzwingen: `--uniform uState=2 --uniform uStateT=2.6
 --uniform uWin=3 --uniform uWinMask=7`).
 
+### Wolkenwiese (`visualizers/scenes/cloudmeadow.py`, Taste 6 / Lagerfeuer)
+Dieselbe Szene in vier Tageszeiten `assets/rainbow/meadow_dawn|day|sunset|night.png` (deckungsgleich, fehlende fallen auf die
+nächste zurück), `day` 0..4 fließend (0 Morgen, 1 Tag, 2 Abend, 3 Nacht), je Tageszeit `cycle_minutes`, davon nach `DAY_HOLD`
+0.45 weiche Überblendung: `uDayA/uDayB/uDayMix`, Licht `uAmb`, Wolkenfarbe `uCloudCol`. Maske `uMaskTex` 320x180 beim Start aus
+dem Tagbild (`sky_mask`, `blobs.label`, im Bild-Cache `images.derived`): R = Himmel (blau/weiß, mit dem oberen Rand verbunden;
+Baum und Wegweiser bleiben frei), G = Grün unter dem Horizont. Shader: Regenbogen `uBow` = (Stärke, Breite) um `uBowGeo` (Stärke
+folgt der Energie mit 2,5 s, Stille fast weg, nachts blass), zweiter Regenbogen `uBow2` = (Wuchs, Deckkraft, Alter;
+`BOW2_GROW/HOLD/FADE` 6/14/6 s, Glitzerkopf), Wolken `uCloudT` (Mitten + Wind), Sonnenstrahlen aus `uSun` (wandert mit der
+Tageszeit, `suns`), Sterne mit den Höhen, Mondschein `uMoon`, Glühwürmchen (6-16, nicht über der Decke `uBlanket`),
+Sternschnuppe `uShoot`, Gras wippt im Grün (`uSwayT`, Beat und Wind). Figuren `meadow_things.png` (8x3 à 192) in 21 Slots
+`uS0..20` = (x, y, Zelle, halbe Höhe) / `uSP0..20` = (Drehung, Spiegel, Deckkraft, hinter Vordergrund), nur im Hüllrechteck
+`uSprBox`: 0-1 Himmelsgäste (`TRAVEL_EVERY` 30-70 s: Heißluftballon, Zeppelin, Papierflieger, Wolken mit Gesicht, nachts
+Mond/Stern), 2-3 Vögel, 4 Drachen (steigt ab Wind 0.2), 5-14 Ballons (`N_BALLOONS` 10, weichen der Decke aus), 15-19
+Schmetterlinge (Anzahl mit den Höhen, Flügelschlag = Zellenwechsel) + Hummel, 20 Schaf (`HOP_SECONDS` 0.75, Sprung beginnt auf
+dem Beat, Fußlinie `sheep_y`). Einhorn `uUni`/`uUniP` aus `hero_unicorn.png` (8x1 à 256, `UNICORN_EVERY` 140-300 s nachts, 10 s,
+Regenbogenschweif). Knüppel LINKS/RECHTS `gust()` Wind `uWind` 7 s, OBEN `launch_balloons()`, UNTEN `sheep()`, ENTER
+`second_rainbow()`, SPACE/BACKSPACE `uLook`. Drop (höchstens alle 20 s) = alle Ballons + `uGlow` (klingt 9 s ab), nachts dazu
+das Einhorn; keine Blitze. WLED `cloudmeadow_dawn|day|sunset|night` (Zustand), `cloudmeadow_rainbow`, `cloudmeadow_balloons`;
+`led_state()` -> Programm `candy` (flow, sat, level, sparkle, burst_t0, night, day, rainbow; kein `program` im Zustand).
+`[scenes.cloudmeadow] horizon`, `blanket`, `cycle_minutes`, `rainbow`, `suns`, `moon`, `sheep_y`, `sheep_right`, `bird_right`,
+`start_day`. Test: `python -m visualizers.engine cloudmeadow --test-signal --demo` (`KITT_MEADOW_DAY=3` hält die Nacht fest).
+
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)
 ENTER = Flug starten, Flug endet NUR per Kippschalter (SPACE oder BACKSPACE im Flug = Ankunft), nie von selbst
 (Demo: cruise_seconds). Ereignisse alle 30–60 s (`EVENTS`): Asteroidenfeld, Farbnebel, Sonne, Wurmloch,

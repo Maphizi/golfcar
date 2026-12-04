@@ -262,6 +262,13 @@ render_scale = 0.6
 horizon = 0.5              # Kante der Wolke / Horizont (y von unten)
 blanket = [0.5, 0.2, 0.3]  # Picknickdecke: x, y Mitte, Breite (dort sitzt später die Crew)
 cycle_minutes = 3          # Minuten je Tageszeit
+# Am echten Bild einmessen (ohne Angabe schätzt die Szene aus horizon und blanket):
+# rainbow = [0.5, 0.38, 0.5]   # Regenbogen: Mitte x, y, Radius
+# suns = [[0.12, 0.54], [0.3, 1.12], [0.88, 0.54]]  # Sonne morgens, tags, abends
+# moon = [0.82, 0.82]
+# sheep_y = 0.35               # Fußlinie des Schafs hinter der Decke
+# sheep_right = true           # Blickrichtung von Schaf und Vogel im Bogen
+# bird_right = true
 
 [scenes.greyland]
 shader = "greyland"

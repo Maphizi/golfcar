@@ -177,6 +177,7 @@ class Controller:
             slot = max(range(SLOTS), key=lambda i: self.throws[i].progress(now))
             if self.throws[slot].progress(now) < 0.6:
                 return
+            self._swallowed(self.throws[slot], now)     # das älteste Band ist fast drin: zählt als verschluckt
         pool = [c for c in range(24) if c not in self.last_cells[-6:]]
         cell = self.rng.choice(pool)
         self.last_cells.append(cell)
@@ -217,6 +218,15 @@ class Controller:
         self.rings.append(now)
         self._led_event("candyvortex_beam", now + BEAM_SECONDS)
         log.info("Regenbogenstrahl%s", " (Drop)" if auto else "")
+
+    def _swallowed(self, th: Throw, now: float) -> None:
+        """Ein Objekt ist ganz zu Watte geworden: die Schüssel füllt sich, kleine Puffwelle."""
+        self.spun += 1
+        self.fill_target = min(FILL_MAX + 0.05, self.fill_target + FILL_PER_OBJECT)
+        self.last_done = f"{th.name} {self.rng.choice(DONE)}"
+        self.last_done_t = now
+        self.shocks.append(now)
+        log.info("%s (Füllstand %.0f %%)", self.last_done, 100.0 * min(1.0, (self.fill_target - FILL_MIN) / (FILL_MAX - FILL_MIN)))
 
     def _led_event(self, profile: str, back_at: float) -> None:
         wled.apply_mode_async(profile)
@@ -417,12 +427,7 @@ class Controller:
         for i, th in enumerate(self.throws):
             if th is not None and th.done(now):
                 if th.reverse_t0 is None:                              # verschluckt: die Watte wächst
-                    self.spun += 1
-                    self.fill_target = min(FILL_MAX + 0.05, self.fill_target + FILL_PER_OBJECT)
-                    self.last_done = f"{th.name} {self.rng.choice(DONE)}"
-                    self.last_done_t = now
-                    self.shocks.append(now)
-                    log.info("%s (Füllstand %.0f %%)", self.last_done, 100.0 * self.fill_target / FILL_MAX)
+                    self._swallowed(th, now)
                 else:
                     log.info("%s wieder ausgespuckt", th.name)
                 self.throws[i] = th = None
@@ -465,9 +470,9 @@ class Controller:
             et = now - self.eject_t0
             a = min(1.0, et / 0.6) * min(1.0, (EJECT_SECONDS - et) / 1.5)
             if et < EJECT_BURST_AT:
-                out.append(("DIE SCHÜSSEL IST VOLL" if self.eject_full else "U M K E H R U N G", 0.045, 0.5, 0.5, white, 0.9 * a))
+                out.append(("DIE SCHÜSSEL IST VOLL" if self.eject_full else "U M K E H R U N G", 0.045, 0.5, 0.82, white, 0.95 * a))
             else:
-                out.append(("B O N B O N R E G E N", 0.05, 0.5, 0.5, pink, 0.85 * a))
+                out.append(("B O N B O N R E G E N", 0.05, 0.5, 0.82, white, 0.95 * a))
         elif now - self.beam_t0 < 1.4:
             out.append(("R E G E N B O G E N S T R A H L", 0.035, 0.5, 0.2, white, 1.0 - (now - self.beam_t0) / 1.4))
         elif self.swarm_t0 is not None and now - self.swarm_t0 < 2.0:

@@ -678,9 +678,9 @@ class Controller:
     def overlays(self, t: float):
         now = time.monotonic()
         out = []
-        pink, sky, gold = (255, 110, 200), (140, 225, 255), (255, 225, 110)
+        sky, gold = (140, 225, 255), (255, 225, 110)
         if not self.riding:
-            out.append(("R E G E N B O G E N R U T S C H E", 0.05, 0.5, 0.66, pink, 0.75 + 0.25 * np.sin(t * 2.0)))
+            out.append(("R E G E N B O G E N R U T S C H E", 0.05, 0.5, 0.66, (255, 255, 255), 0.8 + 0.2 * np.sin(t * 2.0)))
             out.append(("STARTKNOPF = LOSREITEN      KIPPSCHALTER = ANHALTEN", 0.02, 0.5, 0.59, (255, 255, 255), 0.8))
             wait = self.auto_start_at - now
             if 0.0 < wait < 6.0:
@@ -707,8 +707,8 @@ class Controller:
             name, length, line, _w = self.event_name
             k = (now - self.event_t0) / min(4.0, length)
             a = min(1.0, k * 6.0) * min(1.0, (1.0 - k) * 4.0)
-            out.append((name, 0.04, 0.5, 0.8, pink, 0.95 * a))
-            out.append((line, 0.02, 0.5, 0.75, (255, 255, 255), 0.85 * a))
+            out.append((name, 0.04, 0.5, 0.8, (255, 255, 255), 0.95 * a))       # Weiß: Rosa auf dem rosa Himmel liest keiner
+            out.append((line, 0.02, 0.5, 0.75, gold, 0.85 * a))
         et = now - self.evade_t0
         if et < 1.4:
             out.append((f"VORSICHT: {self.evade_name}", 0.024, 0.5, 0.36, gold, min(1.0, (1.4 - et) * 2.0)))
@@ -720,7 +720,7 @@ class Controller:
         if self.flip_k > 0.5:
             out.append(("DIE WELT STEHT KOPF", 0.022, 0.5, 0.06, sky, 0.7))
         if now - self.donut_flash_t0 < 1.5:
-            out.append(("MITTEN DURCH!  +5", 0.035, 0.5, 0.5, pink, 1.0 - (now - self.donut_flash_t0) / 1.5))
+            out.append(("MITTEN DURCH!  +5", 0.035, 0.5, 0.5, (255, 255, 255), 1.0 - (now - self.donut_flash_t0) / 1.5))
         if self.thief is not None and self.grey_k > 0.3:
             out.append(("DER FARBDIEB SAUGT DIE BAHN LEER", 0.022, 0.5, 0.12, (200, 200, 205), 0.8 * self.grey_k))
         return out
