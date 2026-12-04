@@ -60,6 +60,7 @@ class Crew:
         self.heads = heads               # RGBA (Zeile 0 unten) oder None
         self.body = body
         self.with_body = [m for m in members if m.has_body]
+        self.costume = ""                # Körperbogen: "" = Einhorn-Strampler, "xmas" = Weihnachtskostüm
 
     def __bool__(self) -> bool:
         return bool(self.members)
@@ -98,11 +99,18 @@ def _filled(atlas, rows: int, row: int) -> bool:
     return bool((atlas[y0:y0 + ch, :, 3] > 40).any())
 
 
-@lru_cache(maxsize=1)
-def load() -> Crew:
+@lru_cache(maxsize=4)
+def load(variant: str = "") -> Crew:
+    """variant "xmas": Figuren im Weihnachtskostüm aus assets/xmas/crew_body.png (gleiche vier Posen: winkt, jubelt,
+    sitzt mit Tasse, fährt von hinten gesehen Rodel); fehlt der Bogen, kommen die Figuren im Einhorn-Strampler.
+    Die Köpfe sind in allen Themen dieselben. `crew.costume` sagt, welcher Körperbogen geladen ist ("" oder "xmas")."""
     ent = [] if os.environ.get("KITT_NO_CREW") else entries()        # KITT_NO_CREW=1: Test ohne Crew
     rows = len(ent)
     hp, bp = ASSETS / "crew_heads.png", ASSETS / "crew_body.png"
+    costume = ""
+    vp = lcfg.ROOT / "assets" / variant / "crew_body.png" if variant else None
+    if vp is not None and vp.exists():
+        bp, costume = vp, variant
     heads = images.load_rgba(hp) if rows and hp.exists() else None
     body = images.load_rgba(bp) if rows and bp.exists() else None
     if heads is not None and heads.shape[0] % rows:
@@ -121,4 +129,6 @@ def load() -> Crew:
                               has_body=_filled(body, rows, row)))
     if members:
         log.info("Crew: %s", ", ".join(m.name for m in members))
-    return Crew(members, rows, heads if members else None, body if members else None)
+    crew = Crew(members, rows, heads if members else None, body if members else None)
+    crew.costume = costume
+    return crew

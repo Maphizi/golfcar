@@ -627,3 +627,118 @@ planeten = [
     "Sternenhimmel. Jeder Stern ist ein Wunsch. Die meisten sind Ponys.",
 ]
 kitt = []
+
+# ── Thema WEIHNACHTEN (docs/xmas_plan.md) ─────────────────────────────────────
+[themes.xmas]
+voice = "de_DE-thorsten-high"    # der Weihnachtsmann: tief, gemütlich, langsam, warmer Hall
+tts = { pitch_factor = 0.86, length_scale = 1.12, robot = false, echo_ms = 150, echo_mix = 0.2, echo_decay = 0.45 }
+
+[themes.xmas.lines]
+theme = [
+    "Ho ho ho. Weihnachten. Setz dich, mein Kind. Der Schlitten ist vorgewärmt.",
+    "Weihnachten geladen. Ich weiß übrigens, was du dieses Jahr getan hast.",
+    "Frohes Fest. Dein Fahrer trägt jetzt ein Geweih. Es steht ihm.",
+    "Weihnachten. Schnee, Glühwein und Lichterketten, die sich von selbst verknoten.",
+    "Willkommen. Ich habe eine Liste. Du stehst drauf. Mehr sage ich nicht.",
+    "Es weihnachtet. Der Krampus wurde heute noch nicht gesehen. Noch nicht.",
+]
+boot = [
+    "Ho ho ho. Guten Abend. Die Rentiere sind gefüttert.",
+    "Aufgewacht, mein Kind. Es hat geschneit. Auf dem Golfplatz. Im Ernst.",
+    "Da bist du ja. Ich habe schon mal den Glühwein warm gemacht.",
+    "System gestartet. Alle Kerzen brennen. Wir haben nachgezählt.",
+    "Frohe Weihnachten. Auch im Juli. Ich nehme das nicht so genau.",
+    "Der Schlitten steht bereit. Bitte anschnallen, die Rentiere bremsen nicht.",
+    "Guten Abend. Die Plätzchen sind alle. Ich war das nicht.",
+]
+home = [
+    "Zurück am Schlittenstand. Dein Platz ist noch warm. Ein Rentier hat darauf gesessen.",
+    "Schlittenstand Nordpol. Bitte nicht füttern. Auch nicht den Fahrer.",
+    "Wieder da. Wir haben dir ein Plätzchen aufgehoben. Es ist weg.",
+    "Am Stand. Die Wichtel haben nach dir gefragt. Es ging um Geld.",
+    "Zurück. Die Lichterkette wurde in der Zwischenzeit entwirrt. Sie ist wieder verknotet.",
+    "Schlittenstand. Hier wartet man nicht, hier duftet es nach Zimt.",
+    "Da bist du ja. Rentier Nummer drei will immer noch nicht rückwärts.",
+]
+sleighride = [
+    "Schlittenfahrt. Festhalten, Geschenke einsammeln, Schneemänner stehen lassen.",
+    "Aufsitzen. Die Rentiere kennen den Weg. Sie behaupten das jedenfalls.",
+    "Die Eisbahn. Zwei Banden, eine Lichterkette, keine Bremse.",
+    "Hü. Nächster Halt: die nächste Schneewolke. Wir fliegen einfach durch.",
+    "Schlittenfahrt. Wer einen Pinguin sieht: der hat sich verlaufen. Weiterfahren.",
+    "Los geht es. Der Elch auf Skiern hat Vorfahrt. Er hat immer Vorfahrt.",
+    "Ab durch die Winternacht. Wenn es dunkel wird und rasselt: nicht umdrehen.",
+]
+bowle = [
+    "Die Feuerzangenbowle. Wirf etwas hinein. Es kommt nie wieder. Aber es schmeckt.",
+    "Der große Kessel. Er rührt alles zu Glühwein. Auch den Gartenzwerg.",
+    "Feuerzangenbowle. Links werfen, rechts werfen, und wenn er überkocht: Kopf einziehen.",
+    "Hinein mit dem Lebkuchenmann. Er wollte schon immer Punsch werden.",
+    "Der Kessel hat Durst. Er hat immer Durst. Er ist aus Kupfer.",
+    "Glühwein in Arbeit. Startknopf für den Zuckerhut. Das brennt blau. Das soll so.",
+    "Der Kessel läuft. Wer ein Golfcart vermisst: es ist jetzt ein Heißgetränk.",
+]
+santa = [
+    "Ho ho ho. Ich bin es. Ich höre dir zu. Ich schreibe alles auf.",
+    "Der Weihnachtsmann persönlich. Bitte nicht am Bart ziehen, der ist angewachsen.",
+    "Hier bin ich. Kippschalter nur, wenn es sein muss. Ich hatte heute schon vierzig Plätzchen.",
+    "Ho ho ho. Ich sehe alles. Auch das von eben.",
+    "Der Weihnachtsmann ist da. Er findet dich artig. Er hat die Brille nicht auf.",
+    "Setz dich. Erzähl mir, was du dir wünschst. Es werden Socken.",
+    "Ich bin es. Knüppel rechts, und ich schaue im goldenen Buch nach. Willst du das wirklich?",
+]
+xmasslots = [
+    "Bescherung. Einsatz in Plätzchen, Gewinn in Plätzchen, Zahnarzt im Januar.",
+    "Das Casino hat auf. Drei goldene Sterne, und mein Schlitten fliegt für dich.",
+    "Bescherung. Hier verliert man besinnlich.",
+    "Drehen, drehen, drehen. Die Wichtel drücken dir die Daumen. Sie haben nur vier.",
+    "Willkommen. Die Bank gewinnt immer. Die Bank ist ein Nussknacker.",
+    "Einsatz bitte. Wir nehmen Plätzchen, Pfandbecher und gute Vorsätze.",
+    "Die Bescherung. Klebrige Finger sind hier ein Zeichen von Erfahrung.",
+]
+fireside = [
+    "Das Kaminzimmer. Hinsetzen, durchatmen, dem Feuer zusehen.",
+    "Heiligabend am Kamin. Der Tee ist warm, der Baum geht gleich an.",
+    "Kaminzimmer. Hier passiert nichts. Das ist das Schöne daran.",
+    "Ruhe bitte. Die Katze schläft.",
+    "Am Kamin. Das Sofa ist für dich. Die Plätzchen waren es auch.",
+    "Kaminzimmer. Wer leise ist, hört den Schnee fallen.",
+    "Pause. Das Feuer macht den Rest.",
+]
+krampus = [
+    "Oh. Hörst du das? Das waren keine Glöckchen. Das waren Ketten.",
+    "Die erste Kerze ist aus. Wer hat die Kerze ausgemacht? Ich war das nicht.",
+    "Krampusnacht. Er hat auch eine Liste. Seine ist länger.",
+    "Er löscht die Lichter. Eins nach dem anderen. Wirf eine Laterne. Schnell.",
+    "Der Krampus ist da. Bitte ruhig bleiben. Ich bleibe auch ruhig. Meistens.",
+    "Es wird dunkel. Läute die Glocken. Alle. Jetzt.",
+    "Nicht hinsehen. Er mag es, wenn man hinsieht.",
+]
+error = [
+    "Hoppla. Ein Fehler. Die Lichterkette hat einen Wackelkontakt.",
+    "Störung. Eine Birne ist durch, jetzt geht die ganze Kette nicht.",
+    "Fehler. Ein Rentier hat auf ein Kabel gebissen. Es tut ihm leid.",
+    "Etwas ist kaputt. Wir haben Lametta darauf gelegt. Es ist immer noch kaputt.",
+]
+gaming = [
+    "Die Spielhalle. Alle Spiele sind hier ein bisschen besinnlicher.",
+    "Arcade. Wer verliert, bekommt trotzdem ein Plätzchen.",
+    "Spielhalle. Der Wichtel hält den Highscore. In allem.",
+    "Zocken. Bitte den Joystick nicht mit Glühweinfingern anfassen.",
+]
+droid = [
+    "Der Bord-Droide. Wir haben ihm eine Zipfelmütze aufgesetzt. Er hasst sie.",
+]
+news = [
+    "Nachrichten vom Nordpol. Es schneit. Das war die Sendung.",
+]
+viz_crt = [
+    "Zielcomputer. Ziel: der nächste Schornstein.",
+]
+viz_eye = [
+    "Scanner. Krampusse in Reichweite: hoffentlich keine.",
+]
+planeten = [
+    "Sternenhimmel. Einer davon ist der richtige. Die drei Könige suchen noch.",
+]
+kitt = []

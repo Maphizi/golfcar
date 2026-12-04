@@ -41,11 +41,12 @@ SCENE_BASE = {
     "blackice": "glitch", "paradox": "glitch", "overdose": "glitch",
     "hal": "hal",
     "rainbowride": "candy", "candyvortex": "candy", "unicorn": "candy", "cloudmeadow": "candy", "greyland": "candy",
+    "sleighride": "xmas", "bowle": "xmas", "santa": "xmas", "fireside": "xmas", "krampus": "xmas",
 }
 PLANET_COLORS = ([235.0, 160.0, 60.0], [70.0, 120.0, 255.0], [220.0, 60.0, 40.0], [90.0, 200.0, 110.0],
                  [170.0, 90.0, 255.0], [180.0, 230.0, 255.0], [255.0, 200.0, 120.0])
 STATE_PROFILE = re.compile(r"^(rooftop_(rain|fog|acid|ash)|hearttree_(spring|summer|autumn|winter)|square_\d+|campfire_big"
-                           r"|cloudmeadow_(dawn|day|sunset|night))$")
+                           r"|cloudmeadow_(dawn|day|sunset|night)|fireside_(day|dusk|eve|night))$")
 DRGB = 2                                     # bis 490 LEDs in einem Paket
 DNRGB = 4                                    # mit Startindex, 489 LEDs je Paket (Ketten über 490 LEDs)
 DRGBW = 3                                    # 4 Kanäle je LED (nur mit col_remap)
@@ -62,6 +63,17 @@ RAINBOW7 = np.array([[255, 15, 20], [255, 85, 0], [255, 185, 0], [30, 215, 40], 
                      [185, 35, 255]], dtype=float)                                                             # sieben satte Streifen
 CANDY_BAND = 17                              # LEDs je Farbstreifen (ein Regenbogen = 7 Streifen = 119 LEDs)
 MURK_FLOOR = 0.12           # Grauland: so hell bleibt die Kette zwischen den Nebelbänken (war 0.012 = fast aus)
+XMAS_BAND = 14                               # Weihnachten: LEDs je Farbband
+XMAS_BULB = 7                                # alle so viele LEDs sitzt eine Birne der Lichterkette
+XMAS_PAL = np.array([[[255, 18, 12], [8, 190, 35]],        # 0 Rot / Tannengrün
+                     [[255, 18, 12], [255, 225, 200]],     # 1 Zuckerstange Rot / Weiß
+                     [[255, 150, 20], [255, 70, 8]],       # 2 Gold / Bernstein
+                     [[40, 130, 255], [215, 235, 255]],    # 3 Eisblau / Weiß
+                     [[8, 190, 35], [255, 160, 25]]], dtype=float)   # 4 Grün / Gold
+XMAS_FAIRY = np.array([[255, 25, 15], [15, 215, 45], [255, 170, 25], [35, 105, 255]], dtype=float)   # Birnen der Lichterkette
+XMAS_WARM = np.array([255.0, 140.0, 40.0])   # Kerzen- und Glutlicht (auf LEDs wirkt erst das warmweiß)
+XMAS_ICE = np.array([150.0, 185.0, 255.0])   # Krampusnacht: eisiges Blauweiß
+XMAS_DARK_FLOOR = 0.12                       # so hell bleibt die Kette in der Krampusnacht (nie fast aus, siehe MURK_FLOOR)
 CW_WIN = np.array([[255, 107, 173], [64, 242, 224], [255, 194, 71], [173, 133, 255],          # Uhrturm: die acht Neonfarben
                    [115, 255, 148], [255, 128, 82], [107, 173, 255], [255, 158, 107]], dtype=float)  # der Schaufenster
 
@@ -173,6 +185,7 @@ class LedStream:
         self.drip_next = 0.0
         self.vdots = None
         self.candy = None                                         # Regenbogenland: Zustand des Programms "candy"
+        self.xmas = None                                          # Weihnachten: Zustand des Programms "xmas"
         self.c_red, self.c_green = RED.copy(), GREEN.copy()       # Farben des Störprogramms (Systemfehler rot/grün, sonst Thema)
         self.scr_col = None                                       # Bildschirmfarbe (Hauptfarbe, Akzent), weich nachgeführt
         self.field = None                                         # HAL: ein einzelnes Feld wandert im Beat-Schritt durch
@@ -310,6 +323,27 @@ class LedStream:
             else:
                 self._add(now, "wave", 2.6, col, d=self.rng.choice((1.0, -1.0)))
             return
+        if self.base == "xmas":                                   # Weihnachten: fast alles kommt aus led_state
+            if STATE_PROFILE.match(n):
+                self.tint, self.tint_until = (col, col2), now + 1e9   # Lichtstimmung des Kaminzimmers
+            elif n in ("sleighride", "bowle", "santa", "fireside", "krampus"):
+                pass                                              # Modusprofil: nichts zu tun
+            elif "dark" in n or "silence" in n or "storm" in n:
+                pass                                              # Finsternis, Stille, Schneesturm zeigt das Programm über dark/out/snow
+            elif any(k in n for k in ("boost", "loop", "flame", "burp", "hoho", "drop", "eject", "tree", "help")):
+                if self.xmas is not None:
+                    self.xmas["burst"] = now                      # Goldstoß von der Mitte
+                if "boost" in n or "loop" in n:
+                    self.boost_until = now + 3.0
+            elif "gate" in n:
+                self._add(now, "wave", 2.6, WHITE * 0.8, d=1.0)   # Schneewolken-Tor: weiße Welle von vorne nach hinten
+            elif "throw" in n:
+                self._add(now, "swallow", 2.2, col, d=self.rng.choice((1.0, -1.0)))
+            elif n == "horn":
+                self._add(now, "blink2", 0.7, col)
+            else:
+                self._add(now, "wave", 2.6, col, d=self.rng.choice((1.0, -1.0)))
+            return
         if self.base == "city" and ("lightning" in n or "blackout" in n or "fireworks" in n):
             return                                                # Dachterrasse: Blitz, Stromausfall, Feuerwerk kommen aus led_state
         if STATE_PROFILE.match(n):
@@ -430,7 +464,7 @@ class LedStream:
                 self.c_red, self.c_green = self.scr_col, self.scr_acc
         if live and self.e_fast > 1.5 * self.energy + 0.15 and self.energy > 0.1 and now - self.last_drop > 12.0 and now - self.t_first > 5.0:
             self.last_drop = now
-            self.flash = 0.0 if self.base in ("heart", "trip", "forest", "clockwork", "candy") else 0.55   # Drop: weicher Aufheller (ruhige Programme: keiner)
+            self.flash = 0.0 if self.base in ("heart", "trip", "forest", "clockwork", "candy", "xmas") else 0.55   # Drop: weicher Aufheller (ruhige Programme: keiner)
             self.flash_col = self.col3
         self.flash *= 0.86
         self.glow *= 0.80
@@ -465,6 +499,8 @@ class LedStream:
             frame = self._city(now, dt, st, bass, high, is_beat, live)
         elif program == "candy":                                  # Regenbogenland: Bonbon-Regenbogenstreifen
             frame = self._candy(now, dt, st, bass, high, is_beat, live)
+        elif program == "xmas":                                   # Weihnachten: Lichterkette, Kaminglut, Krampusnacht
+            frame = self._xmas(now, dt, st, bass, high, is_beat, live)
         elif program == "stars":
             frame = self._stars(now, dt, st, bass, high, is_beat, live)
         elif program == "panels":                                 # Orakel: je LED eine Tafelfarbe
@@ -1918,6 +1954,173 @@ class LedStream:
             trail = (d < r) * np.exp(-(r - d) / 0.14)
             frame = frame * (1.0 + 1.6 * trail * fade)[:, None] + np.outer(trail * fade * 0.25, WHITE) \
                 + RAINBOW7[bi] * (head * fade * 0.9)[:, None] + np.outer(head * fade * 0.5, WHITE)
+        return frame
+
+    def _xmas(self, now, dt, st: dict, bass, high, is_beat, live) -> np.ndarray:
+        """Weihnachten (sleighride, bowle, santa, fireside, krampus): die Kette ist eine Lichterkette. Grund = zwei Farben der
+        Palette im Wechsel als Bänder à XMAS_BAND LEDs (weiche Kanten), gedämpft; darauf alle XMAS_BULB LEDs eine Birne, die in
+        ihrer Farbe (Rot, Grün, Gold, Blau reihum) funkelt, jede in ihrem eigenen langsamen Takt, der Bass hebt alle. Bänder
+        und Birnen wandern von vorne nach hinten: mit `flow` der Szene, einer leisen Eigenbewegung und je Beat ein halbes Band.
+        led_state der Szenen (alles optional): `flow`, `speed` 0..1 (Glitzer zieht als Streifen), `level` 0..1, `sparkle` 0..1
+        (sonst die Höhen), `burst_t0` = Goldstoß von der Mitte (ohne den Schlüssel beim Drop), `palette` 0..4 (XMAS_PAL, gleitet),
+        `inward` = Bänder laufen zur Mitte, die Mitte glüht mit dem Bass (Kessel), `bands` (8 Werte: Pegel je Bandgruppe, Kugeln
+        des Weihnachtsmanns bzw. Reihen des Baums), `vivid` 0..1 heller. Krampusnacht: `out` (7 Werte) = wie weit jedes der
+        sieben Lichter aus ist, die Kette ist dafür in sieben Abschnitte geteilt, ein erloschener Abschnitt sieht aus wie
+        `dark`; `dark` 0..1 = eisiges Blauweiß auf XMAS_DARK_FLOOR (nie fast aus), darin jagen Schneeböen und blinzeln rote
+        Augenpaare; `candle` 0..1 = eine Kerze flackert in der Kettenmitte (Stille Nacht). Kaminzimmer (`fire` im Zustand):
+        statt der Bänder liegt die ganze Kette im warmen Glutlicht (Stärke `fire`, flackert träge, vorne heller), die Birnen
+        sind die Baumlichter (Stärke `tree`), `night` dämpft den Grund. Dazu `aurora` 0..1 (grün-violette Polarlichtwellen)
+        und `snow` 0..1 (weiße Flocken treiben langsam, im Schneesturm viele)."""
+        n = self.n
+        x = self._idx()
+        c = self.xmas
+        if c is None:
+            nb = n // XMAS_BULB + 1
+            c = self.xmas = {"flow": float(st.get("flow", 0.0) or 0.0), "own": 0.0, "burst": -100.0, "seen": st.get("burst_t0"),
+                             "drop": self.last_drop, "out": np.zeros(7), "level": 1.0, "bands": np.ones(8), "vivid": 0.0,
+                             "dark": 0.0, "pal": 0.0, "fire": 0.0, "tree": 1.0, "aurora": 0.0, "snow": 0.0,
+                             "tw": self.nrng.uniform(0.0, 1.0, (nb, 2)), "embers": self.nrng.uniform(0.0, 1.0, (n, 2)),
+                             "flakes": self.nrng.uniform(0.0, 1.0, (max(6, n // 26), 3)),
+                             "eyes": self.nrng.uniform(0.0, 1.0, (max(3, n // 110), 3))}
+        hearth = "fire" in st
+        inward = bool(st.get("inward", False))
+        k = min(1.0, dt * 4.0)
+        c["level"] += (float(st.get("level", 1.0)) - c["level"]) * k
+        c["vivid"] += (float(st.get("vivid", 0.0)) - c["vivid"]) * min(1.0, dt * 6.0)
+        c["dark"] += (float(st.get("dark", 0.0)) - c["dark"]) * min(1.0, dt * 12.0)    # schnell: der Gegenschlag dauert 0,4 s
+        c["pal"] += (float(st.get("palette", 0)) - c["pal"]) * min(1.0, dt * 1.2)
+        c["fire"] += (float(st.get("fire", 0.0)) - c["fire"]) * min(1.0, dt * 2.0)
+        c["tree"] += (float(st.get("tree", 1.0)) - c["tree"]) * min(1.0, dt * 2.5)
+        c["aurora"] += (float(st.get("aurora", 0.0)) - c["aurora"]) * min(1.0, dt * 1.5)
+        c["snow"] += (float(st.get("snow", 0.0)) - c["snow"]) * min(1.0, dt * 2.0)
+        out = st.get("out")
+        if out is not None and len(out) >= 7:
+            c["out"] += (np.clip(np.asarray(out[:7], dtype=float), 0.0, 1.0) - c["out"]) * k
+        else:
+            c["out"] *= 1.0 - k
+        bands = st.get("bands")
+        if bands is not None and len(bands) >= 8:
+            c["bands"] += (np.clip(np.asarray(bands[:8], dtype=float), 0.0, 1.0) - c["bands"]) * min(1.0, dt * 10.0)
+        # Strecke: Szene + Eigenbewegung + Beat-Schritt
+        target = float(st.get("flow", 0.0) or 0.0)
+        if abs(target - c["flow"]) > 0.5:
+            c["flow"] = target                                    # Sprung (Szenenwechsel, Überlauf): nicht hinterherziehen
+        c["flow"] += (target - c["flow"]) * min(1.0, dt * 6.0)
+        boost = 3.0 if now < self.boost_until else 1.0
+        c["own"] += dt * (0.0 if hearth else (0.008 + 0.03 * self.e_fast * live)) * boost
+        nbands = max(2.0, n / float(XMAS_BAND))
+        u = c["flow"] + c["own"] + (0.0 if hearth else self.step_s * 0.5 / nbands)
+        pos = (0.5 - np.abs(x - 0.5)) if inward else x
+        q = (pos - u) * nbands
+        qi = np.floor(q)
+        w = np.clip((q - qi - 0.7) / 0.3, 0.0, 1.0)
+        w = w * w * (3.0 - 2.0 * w)
+        side = qi.astype(int) % 2
+        mix = np.where(side == 0, w, 1.0 - w)[:, None]             # 0 = Farbe A, 1 = Farbe B
+        pi = int(np.clip(math.floor(c["pal"]), 0, len(XMAS_PAL) - 1))
+        pj = min(len(XMAS_PAL) - 1, pi + 1)
+        pk = float(np.clip(c["pal"] - pi, 0.0, 1.0))
+        pal = XMAS_PAL[pi] * (1.0 - pk) + XMAS_PAL[pj] * pk
+        col = pal[0] * (1.0 - mix) + pal[1] * mix
+        grp = qi.astype(int) % 8                                   # Bandgruppe für `bands`
+        shimmer = 0.8 + 0.2 * np.sin(x * nbands * 0.37 * math.pi + now * 0.7)
+        lvl = (0.17 + 0.3 * self.bass_s * live + 0.1 * self.bar_lift) * shimmer
+        if bands is not None:
+            lvl = lvl * (0.5 + 0.8 * c["bands"][grp])
+        if hearth:                                                # Kaminzimmer: Glutlicht statt Bänder
+            em = c["embers"]
+            flick = 0.72 + 0.28 * np.sin(now * (0.5 + 1.3 * em[:, 0]) + em[:, 1] * 40.0)
+            gust = 0.85 + 0.15 * math.sin(now * 0.45) + 0.25 * self.bass_s * live
+            night = float(st.get("night", 0.0))
+            amb, _ = self._base_col()                             # Lichtstimmung (Tönung fireside_*), sonst das Profil
+            grad = 1.0 - 0.45 * x                                 # vorne (am Kamin) heller
+            frame = np.outer((0.1 + 0.3 * c["fire"]) * flick * gust * grad, XMAS_WARM) \
+                + np.outer(np.full(n, 0.07 * (1.0 - 0.7 * night)), amb)
+        else:
+            frame = col * (lvl * (1.0 + 0.7 * c["vivid"]))[:, None]
+        # Birnen der Lichterkette: feste Plätze im wandernden Muster, jede funkelt für sich
+        bq = (pos - u) * (n / float(XMAS_BULB))
+        bidx = np.floor(bq).astype(int)
+        frac = bq - np.floor(bq)
+        on = np.exp(-((frac - 0.5) / 0.14) ** 2)                   # eine LED hell, die Nachbarn kaum
+        tw = c["tw"]
+        ti = bidx % len(tw)
+        twinkle = 0.55 + 0.45 * np.sin(now * (0.7 + 1.6 * tw[ti, 0]) + tw[ti, 1] * 30.0)
+        if is_beat and not hearth:
+            tw[:, 1] += self.nrng.uniform(0.0, 0.25, len(tw))      # der Beat schubst das Funkeln
+        bulb_lvl = on * twinkle * (0.6 + 0.5 * self.bass_s * live + 0.25 * c["vivid"]) * (c["tree"] if hearth else 1.0)
+        if bands is not None and hearth:
+            bulb_lvl = bulb_lvl * (0.3 + 0.9 * c["bands"][bidx % 8])
+        frame += XMAS_FAIRY[bidx % 4] * bulb_lvl[:, None]
+        if c["aurora"] > 0.01:                                    # Polarlicht: zwei lange Wellen, grün und violett
+            a1 = np.clip(np.sin(x * 5.0 + now * 0.35) * np.sin(x * 2.2 - now * 0.21 + 1.0), 0.0, 1.0)
+            a2 = np.clip(np.sin(x * 3.4 - now * 0.28 + 2.0) * np.sin(x * 1.3 + now * 0.17), 0.0, 1.0)
+            frame += (np.outer(a1, np.array([30.0, 255.0, 120.0])) + np.outer(a2, np.array([150.0, 60.0, 255.0]))) \
+                * (c["aurora"] * (0.3 + 0.3 * self.bass_s * live))
+        # Krampusnacht: erloschene Abschnitte und die ganze Finsternis
+        sec = np.minimum((x * 7.0).astype(int), 6)
+        dk = np.maximum(c["out"][sec], c["dark"])
+        if dk.max() > 0.01:
+            banks = np.sin(x * 23.0 + now * 2.6) * np.sin(x * 7.0 - now * 1.1 + 1.0)       # Schneeböen jagen über die Kette
+            storm = np.clip(0.5 + 0.5 * banks - 0.25, 0.0, 1.0) ** 1.5 * (0.45 + 0.4 * self.bass_s * live)
+            night_f = np.outer(XMAS_DARK_FLOOR + storm, XMAS_ICE)
+            ey = c["eyes"]
+            ey[:, 2] -= dt * 0.25
+            dead = ey[:, 2] < 0.0
+            if dead.any():                                        # ein Augenpaar taucht woanders auf
+                ey[dead, 0] = self.nrng.uniform(0.03, 0.97, int(dead.sum()))
+                ey[dead, 2] = self.nrng.uniform(0.6, 1.4, int(dead.sum()))
+            blink = np.clip(np.sin(ey[:, 2] * math.pi / 1.4), 0.0, 1.0) * (np.sin(now * (2.0 + 3.0 * ey[:, 1])) > -0.85)
+            px = x[None, :] * (n - 1)
+            e0 = ey[:, 0:1] * (n - 1)
+            pair = (np.abs(px - e0) < 0.6) | (np.abs(px - e0 - 3.0) < 0.6)                # zwei LEDs mit zwei Lücke
+            night_f += np.outer((pair * blink[:, None]).max(axis=0), np.array([255.0, 12.0, 6.0]))
+            dying = (dk > 0.05) & (dk < 0.9)
+            if dying.any():                                       # ein Licht, das gerade ausgeht, flackert
+                frame *= (1.0 - 0.5 * dying * (self.nrng.random(n) < 0.35))[:, None]
+            frame = frame * (1.0 - dk)[:, None] + night_f * dk[:, None]
+        if c["snow"] > 0.01:                                      # Flocken treiben von vorne nach hinten
+            fl = c["flakes"]
+            fl[:, 0] = (fl[:, 0] + dt * (0.02 + 0.12 * c["snow"]) * (0.5 + fl[:, 1])) % 1.0
+            cnt = max(1, int(len(fl) * min(1.0, 0.25 + 0.75 * c["snow"])))
+            gl = np.exp(-((x[None, :] - fl[:cnt, 0:1]) / 0.0022) ** 2).max(axis=0)
+            frame += np.outer(gl * (0.35 + 0.45 * c["snow"]), WHITE)
+        frame *= c["level"]
+        if inward:                                                # Kessel: die Mitte glüht mit dem Bass
+            centre = np.exp(-((x - 0.5) / (0.04 + 0.08 * self.bass_s)) ** 2) * (0.15 + 0.55 * self.bass_s) * live
+            frame += np.outer(centre, np.array([255.0, 70.0, 20.0]))
+        # Glitzer: Höhen bzw. sparkle der Szene; bei Tempo zieht er als Streifen nach hinten
+        rate = float(st.get("sparkle", high)) * (0.3 if hearth else 1.0)
+        cnt = int(self.nrng.poisson(max(0.0, rate) * n * 0.01))
+        if cnt:
+            self.glow[self.nrng.integers(0, n, cnt)] = 1.0
+        speed = float(st.get("speed", 0.0))
+        if speed > 0.3:
+            self.glow = np.roll(self.glow, (-1 if self.reverse else 1) * (1 + int(speed * 2.5)))
+        frame += np.outer(self.glow, np.array([255.0, 225.0, 170.0])) * (0.7 * c["level"] * (1.0 - 0.6 * c["dark"]))
+        candle = float(st.get("candle", 0.0))
+        if candle > 0.01:                                         # Stille Nacht: eine einzige Kerze
+            fl = 0.75 + 0.25 * math.sin(now * 9.0) * math.sin(now * 5.3 + 1.0)
+            frame += np.outer(np.exp(-((x - 0.5) / 0.03) ** 2) * candle * fl, XMAS_WARM)
+        # Goldstoß: von der Szene gemeldet, sonst beim Drop
+        t0 = st.get("burst_t0")
+        if "burst_t0" in st:
+            if t0 is not None and t0 != c["seen"]:
+                c["seen"] = t0
+                if now - float(t0) < 1.5:
+                    c["burst"] = now
+        elif self.last_drop != c["drop"]:
+            c["burst"] = now
+        c["drop"] = self.last_drop
+        age = now - c["burst"]
+        if 0.0 <= age < 2.4:
+            fade = max(0.0, 1.0 - age / 2.4)
+            r = min(0.56, age / 1.5 * 0.5)
+            d = np.abs(x - 0.5)
+            head = np.exp(-((d - r) / 0.02) ** 2)
+            trail = (d < r) * np.exp(-(r - d) / 0.14)
+            frame = frame * (1.0 + 1.4 * trail * fade)[:, None] + np.outer(trail * fade * 0.3 + head * fade * 0.9, XMAS_WARM) \
+                + np.outer(head * fade * 0.4, WHITE)
         return frame
 
     def _vortex(self, now, dt, st: dict, bass, high, is_beat, live) -> np.ndarray:

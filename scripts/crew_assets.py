@@ -221,6 +221,40 @@ def _paste(dst: pygame.Surface, s: pygame.Surface, pos: tuple[int, int]) -> None
     dst.blit(s, pos, special_flags=pygame.BLEND_RGBA_MAX)
 
 
+def _body_row(body: pygame.Surface, row: int, bp: Path) -> None:
+    cells = _cells(bp, False)
+    pair = [s for s in cells[:2] if s is not None]          # winken und jubeln wechseln im Takt: gleicher Maßstab
+    sc2 = min(_scale(s, BW, BH) for s in pair) if pair else 1.0
+    for c, s in enumerate(cells):
+        if s is not None:
+            s = _scaled(s, sc2) if c < 2 else _fit(s, BW, BH)
+            _paste(body, s, (c * BW + (BW - s.get_width()) // 2, row * BH + BH - s.get_height() - 2))
+
+
+def bodies(entries: list[dict], raw_dir: Path, out: Path) -> bool:
+    """Nur der Körperbogen eines anderen Themas (--bodies ROHORDNER ZIEL; Weihnachten: die Crew im Kostüm aus
+    assets/xmas/raw/crew_<id>_body.png -> assets/xmas/crew_body.png). Gleiche vier Posen, gleiche Zellen."""
+    global RAW
+    keep, RAW = RAW, raw_dir
+    try:
+        body = pygame.Surface((COLS * BW, len(entries) * BH), pygame.SRCALPHA)
+        found = 0
+        for row, e in enumerate(entries):
+            bp = _raw(f"crew_{e.get('id', row + 1)}_body")
+            if bp:
+                found += 1
+                _body_row(body, row, bp)
+    finally:
+        RAW = keep
+    if not found:
+        print(f"  keine Körperbilder der Crew in {raw_dir}")
+        return False
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pygame.image.save(body, str(out))
+    print(f"Crew {out}: {found} von {len(entries)} Figuren, {COLS} Posen à {BW}x{BH}")
+    return True
+
+
 def build(entries: list[dict]) -> bool:
     rows = len(entries)
     heads = pygame.Surface((COLS * HEAD, rows * HEAD), pygame.SRCALPHA)
@@ -243,13 +277,7 @@ def build(entries: list[dict]) -> bool:
                         _paste(heads, s, (c * HEAD + (HEAD - s.get_width()) // 2, row * HEAD + top))
         if bp:
             found = True
-            cells = _cells(bp, False)
-            pair = [s for s in cells[:2] if s is not None]          # winken und jubeln wechseln im Takt: gleicher Maßstab
-            sc2 = min(_scale(s, BW, BH) for s in pair) if pair else 1.0
-            for c, s in enumerate(cells):
-                if s is not None:
-                    s = _scaled(s, sc2) if c < 2 else _fit(s, BW, BH)
-                    _paste(body, s, (c * BW + (BW - s.get_width()) // 2, row * BH + BH - s.get_height() - 2))
+            _body_row(body, row, bp)
         print(f"  Crew {i} ({e.get('name', '?')}): Köpfe {'ok' if hp else 'fehlen'}, Körper {'ok' if bp else 'fehlen'}")
     if not found:
         print("  keine Rohbilder der Crew (crew_<id>_heads.png / crew_<id>_body.png)")
@@ -313,6 +341,9 @@ def main() -> int:
     pygame.display.set_mode((8, 8))
     with open(ROOT / "config" / "crew.toml", "rb") as fh:
         entries = list(tomllib.load(fh).get("crew", []))[:8]
+    if "--bodies" in sys.argv:
+        i = sys.argv.index("--bodies")
+        return 0 if bodies(entries, ROOT / sys.argv[i + 1], ROOT / sys.argv[i + 2]) else 1
     if "--slots" not in sys.argv:
         build(entries)
     slots(entries)

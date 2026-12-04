@@ -265,6 +265,79 @@ def rainbow_attract() -> None:
 
 
 # ---- Autopilot-Schalter: AN (Schalter runter) und AUS (Schalter hoch) ----
+# ---- Weihnachten: Schlittenglocken, Glockenspiel, Schneeglitzer, Peitsche, Kirchenglocke
+def _jingle(dur: float, shakes: int, lvl: float = 1.0) -> np.ndarray:
+    """Schlittenschellen: viele kleine Schellen, je Schütteln ein kurzer metallischer Stoß."""
+    out = np.zeros(int(SR * dur))
+    freqs = [2637.0, 3136.0, 3520.0, 4186.0, 4699.0, 5274.0, 6272.0]
+    for k in range(shakes):
+        d = 0.16
+        tt = t(d)
+        seg = np.zeros(len(tt))
+        for f0 in freqs:
+            seg += sine(f0 * rng.uniform(0.985, 1.015), tt) * rng.uniform(0.4, 1.0)
+        seg = (seg / len(freqs) + 0.25 * highpass(noise(d), 5000)) * np.exp(-tt * rng.uniform(22.0, 30.0))
+        i = int((k * (dur - d) / max(1, shakes) + rng.uniform(0.0, 0.012)) * SR)
+        out[i:i + len(seg)] += seg[:len(out) - i] * lvl * (1.0 if k % 2 == 0 else 0.7)
+    return out
+
+
+def _glock(f0: float, dur: float = 0.6) -> np.ndarray:
+    tt = t(dur)
+    return (sine(f0, tt) + 0.35 * sine(f0 * 2.76, tt) * np.exp(-tt * 9.0) + 0.15 * sine(f0 * 5.4, tt) * np.exp(-tt * 16.0)) * np.exp(-tt * 5.5)
+
+
+def xmas() -> None:
+    write("xmas_horn", echo(_jingle(1.3, 7), 0.09, 0.2, 2))                 # Hupe: Schlittenschellen
+    notes = [(0.0, 659.3), (0.2, 659.3), (0.4, 659.3), (0.8, 659.3), (1.0, 659.3), (1.2, 659.3),      # zweiter Ton: Glockenspiel,
+             (1.6, 659.3), (1.8, 784.0), (2.0, 523.3), (2.2, 587.3), (2.4, 659.3)]                    # der Anfang von Jingle Bells
+    mel = np.zeros(int(SR * 3.3))
+    for i0, f0 in notes:
+        seg = _glock(f0 * 2.0, 0.8)
+        i = int(i0 * SR)
+        mel[i:i + len(seg)] += seg * 0.7
+    write("xmas_horn2", echo(mel, 0.12, 0.2, 2))
+    dust = np.zeros(int(SR * 1.7))                                          # Schneeglitzer: Glöckchen perlen abwärts
+    for k in range(14):
+        f0 = 3136.0 * 2 ** (-(k * 0.9 + rng.choice([0, 2, 4, 7])) / 12.0)
+        seg = _glock(f0, 0.5)
+        i = int((k * 0.075 + rng.uniform(0.0, 0.03)) * SR)
+        dust[i:i + len(seg)] += seg * 0.55
+    write("xmas_fx1", echo(dust, 0.14, 0.3, 2))
+    wh = highpass(noise(0.5), 900) * sweep(0.2, 1.0, 0.5, lambda f, tt: f, 2.5) * 0.8      # Peitsche: Zischen, Knall, Schellen
+    tt = t(0.12)
+    crack = (noise(0.12) * np.exp(-tt * 60.0) + 0.6 * sine(190, tt) * np.exp(-tt * 40.0)) * 1.4
+    whip = np.concatenate([wh, crack, np.zeros(int(SR * 0.05)), _jingle(0.7, 4, 0.8)])
+    write("xmas_fx2", whip)
+    tt = t(2.6)                                                             # Kirchenglocke: tiefe, unharmonische Teiltöne
+    bell = np.zeros(len(tt))
+    for mult, amp, dec in ((0.5, 0.5, 0.9), (1.0, 1.0, 1.2), (1.19, 0.6, 1.6), (1.5, 0.45, 2.2), (2.0, 0.5, 2.6), (2.51, 0.3, 3.4), (3.01, 0.2, 4.5)):
+        bell += amp * sine(220.0 * mult, tt) * np.exp(-tt * dec)
+    write("xmas_fx3", lowpass(bell * (1.0 - np.exp(-tt * 300.0)), 4000))
+
+
+def xmas_attract() -> None:
+    on = np.zeros(int(SR * 1.5))                                            # AN: Glockenspiel aufwärts, dann Schellen
+    for k, f0 in enumerate((1047, 1319, 1568, 2093)):
+        seg = _glock(f0, 0.7)
+        i = int(k * 0.13 * SR)
+        on[i:i + len(seg)] += seg * 0.7
+    j = _jingle(0.7, 4, 0.7)
+    i = int(0.6 * SR)
+    on[i:i + len(j)] += j[:len(on) - i]
+    write("xmas_attract_on", echo(on, 0.12, 0.25, 2))
+    off = np.zeros(int(SR * 1.3))                                           # AUS: abwärts, zum Schluss ein tiefer Glockenschlag
+    for k, f0 in enumerate((2093, 1568, 1319, 1047)):
+        seg = _glock(f0, 0.5)
+        i = int(k * 0.11 * SR)
+        off[i:i + len(seg)] += seg * 0.6
+    tt = t(0.7)
+    low = (sine(262, tt) + 0.5 * sine(262 * 2.0, tt) + 0.3 * sine(262 * 2.51, tt)) * np.exp(-tt * 4.0)
+    i = int(0.55 * SR)
+    off[i:i + len(low)] += low * 0.6
+    write("xmas_attract_off", off)
+
+
 def spacetaxi_attract() -> None:
     # AN: Autopilot engage – aufsteigender Sweep + Bestaetigungs-Doppelton
     on = sweep(320, 880, 0.6, sine, 2.0) * env(int(SR * 0.6), 0.01, 0.05, 0.9, 0.15)
@@ -349,6 +422,8 @@ def main() -> int:
     green_attract()
     rainbow()               # neue Themen ans Ende: der Zufallsgenerator der älteren Klänge bleibt unverändert
     rainbow_attract()
+    xmas()                  # Weihnachten (nach dem Regenbogenland, siehe oben)
+    xmas_attract()
     return 0
 
 

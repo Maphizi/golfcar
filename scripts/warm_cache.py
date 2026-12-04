@@ -34,11 +34,11 @@ def main() -> int:
     try:
         from visualizers.scenes import slots, slots_themes as art
         n_slots = 0
-        for frame in ("space_frame.png", "forest_frame.png", "cyber_frame.png", "future_frame.png", "candy_frame.png"):
+        for frame in ("space_frame.png", "forest_frame.png", "cyber_frame.png", "future_frame.png", "candy_frame.png", "xmas_frame.png"):
             p = art.SHEET_DIR / frame
             if p.exists() and slots.load_frame(p) is not None:
                 n_slots += 1
-        for themes in (art.THEMES, art.FOREST, art.CYBER, art.FUTURE, art.CANDY):
+        for themes in (art.THEMES, art.FOREST, art.CYBER, art.FUTURE, art.CANDY, art.XMAS):
             for th in themes:
                 p = art.SHEET_DIR / th["sheet"]
                 if p.exists() and slots._sheet_tiles(p, bool(th.get("keyed", False))) is not None:

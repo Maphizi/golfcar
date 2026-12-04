@@ -295,6 +295,38 @@ crew_size = 0.34           # Höhe der Dorfbewohner in Bildhöhen
 poster_spots = [[0.2, 0.6], [0.8, 0.56]]  # Vermisstenzettel: x, y Mitte
 poster_size = 0.3          # Höhe der Zettel in Bildhöhen
 
+# ── Thema WEIHNACHTEN (docs/xmas_plan.md) ─────────────────────────────────────
+[scenes.sleighride]
+shader = "sleighride"
+controller = "sleighride"  # Schlittenfahrt (Weihnachts-Taste 2)
+render_scale = 0.6
+
+[scenes.bowle]
+shader = "bowle"
+controller = "bowle"       # Feuerzangenbowle (Weihnachts-Taste 3)
+render_scale = 0.6
+
+[scenes.santa]
+shader = "santa"
+controller = "santa"       # Der Weihnachtsmann (Weihnachts-Taste 4)
+render_scale = 0.6
+
+[scenes.xmasslots]
+shader = "slots"
+controller = "xmasslots"   # Plätzchendose, Wunschzettel, Weihnachtsmarkt (Weihnachts-Taste 5), gemeinsamer Shader "slots", Rahmen xmas_frame.png
+render_scale = 0.6
+area = [0.15, 0.08, 0.85, 0.9]   # Walzenfläche = Schwarzfläche des Rahmens (x0, y0, x1, y1, y von unten)
+
+[scenes.fireside]
+shader = "fireside"
+controller = "fireside"    # Kaminzimmer (Weihnachts-Taste 6)
+render_scale = 0.6
+
+[scenes.krampus]
+shader = "krampus"
+controller = "krampus"     # Krampusnacht (Weihnachts-Taste 7)
+render_scale = 0.6
+
 # ── Startbildschirm (Modus boot) ──────────────────────────────────────────────
 [scenes.splash]
 shader = "splash"

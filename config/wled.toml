@@ -1220,3 +1220,247 @@ col = [255, 60, 160]
 col2 = [60, 220, 120]
 sx  = 150
 ix  = 150
+
+# ── Thema WEIHNACHTEN (docs/xmas_plan.md) ─────────────────────────────────────
+# Unter dem Launcher streamt das LED-Programm "xmas" (launcher/ledstream.py); diese Profile sind Helligkeit, Farben
+# und der Rückfall ohne Stream.
+[modes.sleighride]          # Schlittenfahrt: Lauflicht Rot/Grün
+bri = 47
+fx  = 28
+col = [255, 30, 20]
+col2 = [20, 200, 50]
+sx  = 140
+ix  = 128
+
+[modes.bowle]               # Feuerzangenbowle: Glühweinrot und Gold
+bri = 45
+fx  = 2
+col = [200, 20, 30]
+col2 = [255, 150, 30]
+sx  = 90
+ix  = 150
+
+[modes.santa]               # Der Weihnachtsmann: Rot und Weiß, ruhig
+bri = 45
+fx  = 2
+col = [255, 30, 20]
+col2 = [255, 230, 200]
+sx  = 60
+ix  = 128
+
+[modes.xmasslots]           # Bescherung: Lichterkette Rot/Grün
+bri = 47
+fx  = 162
+col = [255, 30, 20]
+col2 = [20, 200, 50]
+sx  = 120
+ix  = 160
+
+[modes.xmasslots_win]       # Gewinn: Gold/Rot
+bri = 60
+fx  = 87
+col = [255, 190, 50]
+col2 = [255, 40, 30]
+sx  = 200
+ix  = 200
+
+[modes.xmasslots_jackpot]   # Jackpot: der Stern, Gold und Weiß schnell
+bri = 63
+fx  = 87
+col = [255, 255, 255]
+col2 = [255, 190, 50]
+sx  = 255
+ix  = 128
+
+[modes.fireside]            # Kaminzimmer: warmes Glutlicht, sehr ruhig (Stimmungen unten)
+bri = 38
+fx  = 2
+col = [255, 130, 40]
+col2 = [255, 60, 20]
+sx  = 30
+ix  = 150
+
+[modes.krampus]             # Krampusnacht: Kerzengold; Helligkeit wie die anderen Szenen (der Stream nimmt diesen Wert)
+bri = 47
+fx  = 2
+col = [255, 170, 60]
+col2 = [20, 30, 80]
+sx  = 40
+ix  = 150
+
+# ── Weihnachts-Ereignisse ────────────────────────────────────────────────────
+[modes.sleighride_boost]    # Polarlicht-/Glöckchen-Booster (3 s): Grün und Violett schnell
+bri = 60
+fx  = 28
+col = [40, 255, 130]
+col2 = [160, 70, 255]
+sx  = 255
+ix  = 128
+
+[modes.sleighride_gate]     # Schneewolken-Tor (3 s): weiß, weich
+bri = 55
+fx  = 2
+col = [240, 248, 255]
+col2 = [150, 200, 255]
+sx  = 120
+ix  = 150
+
+[modes.sleighride_loop]     # Salto (4 s): Gold rückwärts
+bri = 58
+fx  = 28
+col = [255, 200, 60]
+col2 = [255, 40, 30]
+sx  = 220
+ix  = 128
+
+[modes.sleighride_dark]     # der Krampus am Bahnrand (6 s): fast aus, ein rotes Glimmen
+bri = 30
+fx  = 2
+col = [120, 10, 10]
+col2 = [10, 15, 50]
+sx  = 30
+ix  = 150
+
+[modes.sleighride_storm]    # Schneesturm (6 s): eisiges Weiß
+bri = 50
+fx  = 2
+col = [220, 235, 255]
+col2 = [120, 170, 255]
+sx  = 160
+ix  = 150
+
+[modes.bowle_throw]         # Wurf (3 s): Gold blitzt
+bri = 55
+fx  = 2
+col = [255, 170, 40]
+col2 = [200, 20, 30]
+sx  = 150
+ix  = 150
+
+[modes.bowle_eject]         # der Kessel kocht über (8 s): Rot schnell
+bri = 60
+fx  = 28
+col = [255, 30, 20]
+col2 = [255, 150, 30]
+sx  = 230
+ix  = 150
+
+[modes.bowle_flame]         # der Zuckerhut brennt (3 s): blaue Flamme
+bri = 58
+fx  = 2
+col = [40, 110, 255]
+col2 = [255, 170, 60]
+sx  = 200
+ix  = 150
+
+[modes.santa_mask]          # Verkleidung (3 s): Gold
+bri = 55
+fx  = 2
+col = [255, 190, 50]
+col2 = [255, 30, 20]
+sx  = 150
+ix  = 150
+
+[modes.santa_burp]          # zu viele Plätzchen (5 s): Lametta Gold/Rot/Grün
+bri = 60
+fx  = 28
+col = [255, 190, 50]
+col2 = [20, 200, 50]
+sx  = 230
+ix  = 150
+
+[modes.santa_hoho]          # HO HO HO (4 s): Rot pulst
+bri = 58
+fx  = 2
+col = [255, 30, 20]
+col2 = [255, 230, 200]
+sx  = 200
+ix  = 150
+
+[modes.fireside_day]        # Nachmittag: Schneelicht
+bri = 38
+fx  = 2
+col = [200, 220, 255]
+col2 = [255, 170, 80]
+sx  = 30
+ix  = 150
+
+[modes.fireside_dusk]       # Dämmerung: Blau und erste Kerzen
+bri = 36
+fx  = 2
+col = [70, 90, 200]
+col2 = [255, 140, 50]
+sx  = 30
+ix  = 150
+
+[modes.fireside_eve]        # Heiligabend: alles warm
+bri = 42
+fx  = 2
+col = [255, 150, 50]
+col2 = [255, 60, 20]
+sx  = 30
+ix  = 150
+
+[modes.fireside_night]      # Nacht: nur Glut und Mondlicht
+bri = 30
+fx  = 2
+col = [40, 55, 140]
+col2 = [255, 70, 20]
+sx  = 30
+ix  = 150
+
+[modes.fireside_tree]       # der Baum geht an (5 s): Gold
+bri = 50
+fx  = 2
+col = [255, 200, 80]
+col2 = [20, 200, 50]
+sx  = 120
+ix  = 150
+
+[modes.fireside_santa]      # der Weihnachtsmann kommt aus dem Kamin (6 s): Gold glitzert
+bri = 46
+fx  = 2
+col = [255, 200, 80]
+col2 = [255, 30, 20]
+sx  = 100
+ix  = 150
+
+[modes.krampus_dark]        # Krampusnacht (Phase): eisblau
+bri = 40
+fx  = 2
+col = [120, 150, 230]
+col2 = [120, 10, 10]
+sx  = 30
+ix  = 150
+
+[modes.krampus_silence]     # Stille Nacht (8 s): gedämpft, eine Kerze
+bri = 26
+fx  = 2
+col = [255, 140, 40]
+col2 = [0, 0, 0]
+sx  = 30
+ix  = 150
+
+[modes.krampus_drop]        # alle Lichter gehen wieder an (4 s)
+bri = 63
+fx  = 28
+col = [255, 210, 110]
+col2 = [255, 40, 30]
+sx  = 255
+ix  = 128
+
+[modes.krampus_help]        # der Schlitten kommt (5 s): Lichtspur
+bri = 55
+fx  = 28
+col = [255, 220, 140]
+col2 = [255, 30, 20]
+sx  = 200
+ix  = 128
+
+[modes.krampus_lantern]     # Laterne (3 s): ein warmer Fleck
+bri = 50
+fx  = 2
+col = [255, 160, 50]
+col2 = [255, 220, 160]
+sx  = 150
+ix  = 150

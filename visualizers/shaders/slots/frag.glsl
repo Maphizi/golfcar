@@ -5,6 +5,7 @@
 // funkeln, Drop = uFlash). Ohne Rahmen (uFrameOK 0) eine dunkle Blende. Beim Drehen verschwimmt das Bild wie im Traum
 // (Unschärfe je Walze), beim Stehenbleiben wird es wieder scharf. Symbole aus dem Atlas uSpriteTex (Zeile uTheme,
 // Streifen ab uStripRow), Zustand vom Controller (visualizers/scenes/slots.py).
+// uStyle 5 = Weihnachten (Tannensamt-Walzen, Schnee und Sterne, Geschenke, Jackpot = der Schlitten fliegt).
 // uStyle: 0 Space (Goldregen), 1 Natur (Glühwürmchen, Blätter, Fuchs, Lichthirsch, Sporen), 2 Cyber (Chips, Hologramm-
 // Feuerwerk, Samurai, Glitch), 3 Zukunft (Dollarregen, Feuerspuren, Professor, Zeitmaschine, Blitz, Schwarzweiß),
 // 4 Bonbon (Regenbogenland: Zuckerstangen-Walzen, Konfetti, Luftballons, Bonbonregen, das Einhorn galoppiert beim
@@ -131,6 +132,14 @@ vec3 bandColor(float reel, vec2 q, float yc, float grain) {
         vec3 glass = vec3(0.03, 0.02, 0.06) + vec3(0.1, 0.0, 0.2) * noise(vec2(q.x * 20.0, yc * 40.0));
         return glass + mix(uColB, uColA, 0.3) * trace * (0.06 + 0.3 * uBeatPulse) + band * 0.15;
     }
+    if (uStyle > 4.5) {                                                       // Weihnachten: Tannensamt mit Goldfäden und Schneekristallen
+        float thread = smoothstep(0.02, 0.0, abs(fract(yc * 7.0 + 0.25 * sin(q.x * 9.0 + reel)) - 0.5) - 0.012);
+        vec3 velvet = vec3(0.02, 0.09, 0.05) + vec3(0.03, 0.10, 0.05) * noise(vec2(q.x * 22.0 + reel * 5.0, yc * 44.0));
+        float cell = hash12(floor(vec2(q.x * 150.0, yc * 280.0)));
+        float frost = step(0.982, cell) * (0.12 + 0.6 * uHighS) * (0.6 + 0.4 * sin(iTime * (2.0 + 6.0 * cell) + cell * 40.0));
+        vec3 red = vec3(0.30, 0.03, 0.04) * smoothstep(0.1, 0.0, abs(fract(yc * 1.0 + reel * 0.31) - 0.5) - 0.2);   // breites rotes Band
+        return velvet + red * 0.55 + vec3(1.0, 0.78, 0.3) * thread * (0.10 + 0.22 * uBeatPulse) + vec3(0.9, 0.95, 1.0) * frost + band * 0.08;
+    }
     if (uStyle > 3.5) {                                                       // Zuckerstange: schräge Streifen auf Zuckerguss
         float st = smoothstep(0.08, 0.0, abs(fract(q.x * 3.0 + yc * 2.2 + reel * 0.37) - 0.5) - 0.14);
         vec3 icing = vec3(0.30, 0.20, 0.26) + vec3(0.05) * noise(vec2(q.x * 30.0, yc * 60.0));
@@ -175,7 +184,8 @@ vec3 drumPixel(float reel, vec2 q, float pos, float H, float reelW, float speed)
     float sep = smoothstep(0.03, 0.0, min(ly, 1.0 - ly));
     col *= 1.0 - 0.25 * sep;
     if (uStyle > 2.5 && uStyle < 3.5) col = mix(col, GOLD * 0.8, sep * 0.4);
-    if (uStyle > 3.5) col = mix(col, vec3(1.0, 0.55, 0.8), sep * 0.4);
+    if (uStyle > 3.5 && uStyle < 4.5) col = mix(col, vec3(1.0, 0.55, 0.8), sep * 0.4);
+    if (uStyle > 4.5) col = mix(col, GOLD * 0.85, sep * 0.45);
     if (uStyle > 1.5 && uStyle < 2.5) col = mix(col, vec3(0.2, 0.8, 1.0), sep * 0.35);
     // Beleuchtung: Licht von schräg oben, Glanzband, Zylinderabschattung
     float diffuse = 0.30 + 0.70 * pow(max(cos(ang), 0.0), 0.7);
@@ -206,6 +216,22 @@ vec3 rain(vec3 col, vec2 p, float aspect, float resultT, float n, float style) {
             vec2 d = rot(age * 4.0 + fi) * (p - pos);
             float chip = step(max(abs(d.x) * 1.6, abs(d.y) * 2.5), 0.013);
             col = mix(col, mix(vec3(1.0, 0.85, 0.2), vec3(0.3, 0.9, 1.0), h3) * (0.8 + 0.4 * sin(iTime * 10.0 + fi)), chip * 0.95);
+        } else if (style > 4.5) {                                            // Weihnachten: Schneeflocken und goldene Sterne
+            vec2 d = rot(age * 1.4 + fi * 1.7) * (p - pos);
+            float sn;
+            vec3 cc;
+            if (h3 < 0.6) {                                                  // Flocke: sechs Arme
+                float ang = atan(d.y, d.x), r = length(d);
+                float arm = abs(fract(ang / 1.0472 + 0.5) - 0.5) * 1.0472 * r;
+                sn = smoothstep(0.0035, 0.0015, arm) * smoothstep(0.02, 0.015, r) + smoothstep(0.006, 0.003, r);
+                cc = vec3(0.9, 0.96, 1.0);
+            } else {                                                         // Stern: fünf Zacken
+                float ang = atan(d.y, d.x), r = length(d);
+                float star = cos(floor(0.5 + ang / 1.2566) * 1.2566 - ang) * r;
+                sn = smoothstep(0.0085, 0.006, star + 0.35 * r);
+                cc = vec3(1.0, 0.82, 0.3) * (0.9 + 0.5 * sin(iTime * 9.0 + fi));
+            }
+            col = mix(col, cc, clamp(sn, 0.0, 1.0) * 0.95);
         } else if (style > 3.5) {                                            // Konfetti: Schnipsel und Punkte in Regenbogenfarben
             vec2 d = rot(age * 5.0 + fi * 1.7) * (p - pos);
             float flap = 0.35 + 0.65 * abs(cos(age * 7.0 + fi));
@@ -512,7 +538,64 @@ void main() {
     }
     // Bonbon (Regenbogenland): Konfetti bei jedem Gewinn, Luftballons bei großem, Jackpot = das Einhorn galoppiert mit
     // Regenbogenspur über die Walzen, Drop = Regenbogenwelle über die Walzen
-    if (uStyle > 3.5) {
+    // Weihnachten: Schnee und Sterne bei jedem Gewinn, Geschenke fallen bei großem, Jackpot = der Schlitten des
+    // Weihnachtsmanns fliegt mit Sternenschweif über die Walzen, Drop = goldene Lichtwelle
+    if (uStyle > 4.5) {
+        if (result && uWin > 0.5) col = rain(col, p, aspect, resultT, big > 0.5 ? 50.0 : 26.0, 5.0);
+        if (big > 0.5) {
+            for (int k = 0; k < 9; k++) {                                       // Geschenke fallen und trudeln
+                float fk = float(k);
+                float h1 = hash12(vec2(fk, 23.0)), h2 = hash12(vec2(fk, 29.0));
+                float age = resultT * (0.2 + 0.12 * h2) - h1 * 0.5;
+                if (age < 0.0) continue;
+                vec2 c = vec2((h1 - 0.5) * aspect * 0.85 + 0.02 * sin(t * 1.1 + fk * 2.0), 0.66 - age);
+                if (c.y < -0.7) continue;
+                float sz = 0.045 + 0.02 * h2 + 0.005 * uBassS;
+                vec2 d = rot(0.5 * sin(t * 1.6 + fk * 3.0)) * (p - c);
+                vec2 e = abs(d) / sz;
+                if (max(e.x, e.y) < 1.6) {
+                    float box = step(max(e.x, e.y), 1.0);
+                    vec3 paper = (mod(fk, 3.0) < 0.5 ? vec3(0.85, 0.08, 0.10) : (mod(fk, 3.0) < 1.5 ? vec3(0.08, 0.55, 0.22) : vec3(0.15, 0.35, 0.85)));
+                    paper *= 0.75 + 0.25 * step(0.5, fract((d.x + d.y) / sz * 2.0)) * 0.6 + 0.2 * (1.0 - e.y);
+                    float ribbon = step(min(e.x, e.y), 0.16);
+                    vec3 gc = mix(paper, GOLD * 1.1, ribbon);
+                    col = mix(col, gc, box * 0.96);
+                    float bow = smoothstep(0.42, 0.3, length((d - vec2(-0.3 * sz, 1.15 * sz)) / sz)) + smoothstep(0.42, 0.3, length((d - vec2(0.3 * sz, 1.15 * sz)) / sz));
+                    col = mix(col, GOLD * 1.2, clamp(bow, 0.0, 1.0) * 0.95);
+                }
+            }
+        }
+        if (jackpot > 0.5) {
+            float drive = clamp((resultT - 0.6) / 3.6, 0.0, 1.0);
+            float cx = ax0 - 0.5 + drive * (ax1 - ax0 + 1.0);
+            float cy = ymid - 0.24 + 0.12 * sin(drive * PI) + 0.012 * sin(t * 7.0);   // Fußpunkt: flacher Bogen über die Walzen
+            if (resultT >= 0.6) {                                               // Sternenschweif hinter dem Schlitten, klingt aus
+                float tail = smoothstep(cx - 1.4, cx - 0.1, p.x) * step(p.x, cx - 0.05);
+                if (drive >= 1.0) tail = smoothstep(ax0 - 0.2, ax1 + 0.4, p.x) * ex(-(resultT - 4.2) * 0.9);
+                float ty = ymid - 0.10 + 0.12 * sin(clamp((p.x - ax0 + 0.5) / (ax1 - ax0 + 1.0), 0.0, 1.0) * PI);
+                float yy = (p.y - ty) / 0.09;
+                if (abs(yy) < 1.6 && tail > 0.01) {
+                    vec2 dc = p * 150.0;                                         // Sternenstaub: feine Funken, zum Rand dünner
+                    float dh = hash12(floor(dc) + floor(t * 8.0) * 7.0);
+                    float dust = step(0.955 - 0.1 * tail, dh) * smoothstep(0.5, 0.15, length(fract(dc) - 0.5)) * ex(-yy * yy * 1.2);
+                    col += vec3(1.0, 0.85, 0.45) * (ex(-yy * yy * 3.5) * 0.35 + dust * 1.2) * tail;
+                }
+            }
+            if (resultT >= 0.6 && drive < 1.0) {
+                float frame = mod(floor(t * 12.0), 8.0);                        // Galoppzyklus der Rentiere (Zellen 0..7)
+                vec4 sl = figAt(frame, p, vec2(cx, cy), 0.3);
+                col = mix(col, sl.rgb * (1.0 + 0.25 * uBeatPulse), sl.a);
+                col += vec3(1.0, 0.15, 0.1) * ex(-length(p - vec2(cx + 0.26, cy + 0.16)) * 16.0) * (0.5 + 0.5 * uBassS);   // die rote Nase
+            }
+            col += vec3(1.0, 0.8, 0.4) * 0.12 * ex(-resultT * 0.25) * (0.5 + 0.5 * sin(t * 8.0 + p.x * 9.0));
+        }
+        if (uDropT >= 0.0 && uDropT < 2.5) {                                    // Drop: goldene Lichtwelle von links nach rechts
+            float wx = ax0 - 0.2 + uDropT * (ax1 - ax0 + 0.4) / 1.6;
+            float wave = ex(-sq((p.x - wx) * 7.0)) * (1.0 - uDropT / 2.5);
+            col += vec3(1.0, 0.8, 0.35) * wave * 0.6;
+        }
+    }
+    if (uStyle > 3.5 && uStyle < 4.5) {
         if (result && uWin > 0.5) col = rain(col, p, aspect, resultT, big > 0.5 ? 50.0 : 26.0, 4.0);
         if (big > 0.5) {
             for (int k = 0; k < 9; k++) {                                       // glänzende Luftballons steigen auf

@@ -48,6 +48,12 @@ class Action(str, Enum):
     CANDYSLOTS = "candyslots"      # Regenbogenland: Lollipop-Casino
     CLOUDMEADOW = "cloudmeadow"    # Regenbogenland: Wolkenwiese
     GREYLAND = "greyland"          # Regenbogenland: Grauland
+    SLEIGHRIDE = "sleighride"      # Weihnachten: Schlittenfahrt
+    BOWLE = "bowle"                # Weihnachten: Feuerzangenbowle
+    SANTA = "santa"                # Weihnachten: Der Weihnachtsmann
+    XMASSLOTS = "xmasslots"        # Weihnachten: Bescherung
+    FIRESIDE = "fireside"          # Weihnachten: Kaminzimmer
+    KRAMPUS = "krampus"            # Weihnachten: Krampusnacht
     TALK = "talk"              # Sprechtaste: bei HAL Musik leise + Mikrofon an/aus (Taste F15 an den Modus)
     HORN     = "horn"          # Hupe des Themas (assets/sfx/<thema>_horn.wav) + LED-Blitz
     HORN_OFF = "horn_off"      # Hupe-Schalter zurück in die Mitte: nichts (Ton läuft aus)
@@ -103,6 +109,12 @@ ACTION_TO_MODE = {
     Action.CANDYSLOTS: "candyslots",
     Action.CLOUDMEADOW: "cloudmeadow",
     Action.GREYLAND: "greyland",
+    Action.SLEIGHRIDE: "sleighride",
+    Action.BOWLE: "bowle",
+    Action.SANTA: "santa",
+    Action.XMASSLOTS: "xmasslots",
+    Action.FIRESIDE: "fireside",
+    Action.KRAMPUS: "krampus",
     Action.HOME: "home",
 }
 

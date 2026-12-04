@@ -184,6 +184,43 @@ command = ["{python}", "-m", "visualizers.engine", "greyland"]
 cwd = "{root}"
 stop_timeout = 3
 
+# Thema WEIHNACHTEN (docs/xmas_plan.md)
+[modes.sleighride]
+label = "SCHLITTENFAHRT"
+command = ["{python}", "-m", "visualizers.engine", "sleighride"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.bowle]
+label = "FEUERZANGENBOWLE"
+command = ["{python}", "-m", "visualizers.engine", "bowle"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.santa]
+label = "DER WEIHNACHTSMANN"
+command = ["{python}", "-m", "visualizers.engine", "santa"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.xmasslots]
+label = "BESCHERUNG"
+command = ["{python}", "-m", "visualizers.engine", "xmasslots"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.fireside]
+label = "KAMINZIMMER"
+command = ["{python}", "-m", "visualizers.engine", "fireside"]
+cwd = "{root}"
+stop_timeout = 3
+
+[modes.krampus]
+label = "KRAMPUSNACHT"
+command = ["{python}", "-m", "visualizers.engine", "krampus"]
+cwd = "{root}"
+stop_timeout = 3
+
 [modes.viz_crt]
 label = "ZIELCOMPUTER"
 command = ["{python}", "-m", "visualizers.engine", "crt"]
