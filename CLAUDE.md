@@ -699,7 +699,9 @@ Regenbogen-Szene auf (gleiche Bildformate), ist aber eine eigene Datei mit eigen
 "assets/taxi/xmas/driver.png"`: am Taxistand erst wählbar, wenn das Fahrerbild da ist; über `KITT_THEME=xmas` / `kittctl <modus>`
 läuft es schon. Testbilder ohne Bot: `scripts/xmas_placeholders.py` (nutzt `rainbow_placeholders.py`, NICHT committen;
 `assets/xmas/*.png` und `assets/slots/xmas_*.png` stehen lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
-Stand 04.12.: alle sechs Modi laufen mit Platzhaltern, die Bilder des Bots stehen noch aus.
+Stand 04.12.: alle sechs Modi sind fertig und laufen im Container mit Platzhaltern (jede Szene und jedes Testereignis einmal
+durchgespielt, ohne Fehler); die Bilder des Bots stehen noch aus, alle Lagen in `visualizer.toml` sind daran noch einzumessen.
+Auf dem Pi ist noch nichts davon gelaufen.
 Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
 Aktionen `launcher/actions.py`. Hupe/Effekte `xmas_*` in `sfx_build.py` (`xmas()`, `xmas_attract()`: Schlittenschellen `_jingle`,
 Glockenspiel `_glock` mit dem Anfang von Jingle Bells, Schneeglitzer, Peitsche, Kirchenglocke; nur synthetisch, kein Eintrag in
@@ -734,6 +736,100 @@ zählt die acht Galopp-Phasen selbst) mit Sternenschweif im Bogen über die Walz
 Shader sind seitdem auf `uStyle` 4 begrenzt (`> 3.5 && < 4.5`). Vierter Automat DIE CREW (`xmasslots.crew_machine()`, nutzt den
 Bogen `candy_crew.png` des Regenbogenlands). Test: `python -m visualizers.engine xmasslots --test-signal` (Jackpot erzwingen:
 `--uniform uState=2 --uniform uStateT=2.3 --uniform uWin=3 --uniform uWinMask=7`).
+
+### Schlittenfahrt (`visualizers/scenes/sleighride.py`, Taste 2)
+Technik der Regenbogenrutsche: die Bahn ist nicht im Bild, der Shader rechnet sie als Pseudo-3D-Strecke (`uCurve`, `uHill`), hier
+als blauweißes Spiegeleis mit Kufenspuren, Zuckerstangen-Bande, Schneebanden und einer Lichterkette an beiden Rändern (Birne alle
+`BULB_GAP` 2 Einheiten, Lauflicht `uChase` je Beat, spiegelt sich im Eis). Hintergrund = Platte des Winterreichs
+`sleigh_realm_0..5.png` (`REALMS`: Name, Zeile, Dunst, Nacht, Eisfarbe, LED-Palette, Polarlicht; fehlende werden übersprungen).
+Rentiergespann von hinten `sleigh_rider.png` 4x1 à 512 (`uRider`; rote Nase `uNose` glüht mit dem Bass, Lage `nose`/`nose_size`),
+Schnee fliegt der Kamera entgegen (`uSnow`). `Sprite` (Strecke `s`, Querlage `lat`) in `uSpr[0..19]`: Verkehr `sleigh_traffic.png`
+8x2 à 192, Bahnrand `sleigh_side.png` 8x2 à 256, `sleigh_items.png` 8x2 à 128 (Reihe 0 Schätze = Zähler GESCHENKE, Reihe 1
+Hindernisse), Krampus `krampus_fig.png`, Crew (`KIND_FAN` winkt/jubelt auf der Schneebande alle `FANS_EVERY` 20-45 s,
+`KIND_CREWRIDE` = Kumpel auf dem Rodel im Verkehr, Spalte 3). Flieger `sleigh_flyers.png` 8x2 à 192 (`uFly[0..3]`). Autopilot
+wie die Rutsche (`_autopilot`, nach `auto_start` 4 s los, LINKS/RECHTS überstimmt 4 s). Schneewolken-Tor alle `realm_every`
+70-120 s (`uGateT`, `GATE_LEN` 4,2 s). `EVENTS` alle 30-60 s: SALTO (`uRoll`), KRANZ-TOR (`sleigh_wreath.png`, `uWreathZ`, +5),
+GESCHENKEREGEN (`uRainK`, `xmas_bits.png`), STERNSCHNUPPEN (`uStarsK`), POLARLICHT-BOOSTER (`uAurora`, `uBoostK`), SCHNEESTURM
+(`uStorm`, `STORM_SECONDS` 9: Sicht weiß, Tempo runter), selten DER KRAMPUS am Bahnrand (dunkles Stück `uDark` = z von/bis aus
+`DARK_BEFORE`/`DARK_AFTER`, `uDarkK`, nur Nase und rote Augen `uKrEyes` leuchten, dahinter `uRelight`), DIE CREW STEHT SPALIER.
+Drop = Booster + Salto. ENTER = losfahren / Glöckchen-Booster (`uBellK`), SPACE/BACKSPACE = anhalten, OBEN Schneekanone
+`uCannonT`, UNTEN Welt steht kopf (`FLIP_SECONDS` 14). WLED `sleighride`, `sleighride_boost|gate|loop|dark|storm`; `led_state()`:
+flow, speed, level, sparkle, burst_t0, palette (je Reich), aurora, snow, dark. `KITT_SLEIGH_EVENT=salto|wreath|gifts|stars|boost|
+storm|krampus|crew|fans|crewride|gate|cannon|flip|stumble|bells|drop` nach `KITT_SLEIGH_AT` 3 s (Liste: alle 7 s das nächste),
+`KITT_SLEIGH_REALM=0..5`. Test: `python -m visualizers.engine sleighride --test-signal --demo`.
+
+### Feuerzangenbowle (`visualizers/scenes/bowle.py`, Taste 3 / Schwarzes Loch)
+Technik des Zuckerwattestrudels: Kupferkessel im Bild `bowle_scene.png` (leer), den Inhalt rechnet der Shader (Glühwein dreht
+sich, innen schneller, Schaumschlieren, Trichter, Bläschen, Spiegelglanz; `Floater` = Orangenscheiben, Sternanis, Zimtstangen
+treiben nach innen), Dampf weht je Beat zur anderen Seite, Glut unter dem Kessel (`glut`) mit dem Bass, quer liegt die Feuerzange
+mit Zuckerhut (`tong`). Kessel `[scenes.bowle] center`, `radius`, `squash`, `rim`, `depth`. `Throw` wie im Strudel (`SLOTS` 3,
+`THROW_SECONDS` 40-60, `bowle_objects.png` 6x4 à 192): fliegt im Bogen an, platscht (Schwappwelle), wird als Band verrührt.
+Füllstand `FILL_START` 0.85 .. `FILL_MAX` 1.0 (+`FILL_PER_OBJECT` 0.035), voll = kocht von selbst über. Sorten `uVariant`
+0 GLÜHWEIN, 1 KINDERPUNSCH, 2 EIERPUNSCH (`variant_every` 30-60 s, LED-Palette `VARIANT_PALETTE`). Beat = Ring `uRing0..5` +
+Lauflicht der Budenlampen `uStep/uStepPhase/uPattern`, Bass-Schlag = Schwappwelle `uShock0..2`, Drop = Zuckerhut brennt +
+Farbsprung + Markt blau `uHallT` + Drehsinn wechselt. LINKS/RECHTS werfen, OBEN Gewürzregen (`xmas_bits.png`), UNTEN Überkochen
+(`EJECT_SECONDS` 8: Stau, Druckring, Fontäne, alles kommt wieder hoch), ENTER der Zuckerhut brennt (`FLAME_SECONDS` 7: blaue
+Flamme, brennende Tropfen), SPACE/BACKSPACE Nahaufnahme. Automatik `auto_throw` 8-20 s, `auto_spice` 60-120 s, `auto_eject`
+150-280 s, `auto_crew` 150-300 s. Crew: jeder vierte Wurf von selbst / dritte von Hand ist ein Crew-Kopf (erschrocken hinein,
+lachend wieder hoch), Karussell DIE GANZE CREW (`crew_ride`). WLED `bowle`, `bowle_throw|eject|flame`; `led_state()`: flow, speed,
+level, sparkle, burst_t0, inward, palette, vivid. `KITT_BOWLE_EVENT=crew|crewthrow|throw|eject|full|flame|spice|drop|sorte` (Liste:
+erstes nach `KITT_BOWLE_AT` 3 s, dann alle 9 s), `KITT_BOWLE_SORTE=0..2`, `KITT_BOWLE_FILL=0..1`, `KITT_BOWLE_SCENE=<pfad>`.
+Test: `python -m visualizers.engine bowle --test-signal --demo`.
+
+### Der Weihnachtsmann (`visualizers/scenes/santa.py`, Taste 4 / HAL)
+Technik des Einhorns: Werkstatt `santa_scene.png` (leerer roter Sessel), EIN Weihnachtsmann mit 32 Gesten `santa_main.png` 8x4 à
+256x288 (`GESTURE_NAMES`) im Rahmen `frame` (`uHeadA/uHeadB/uHeadMix/uHeadPop`), Schultern laufen in den Sessel aus. Beat = Nicken
++ Gestenwechsel (ruhig jeder 4., mittel jeder 2., wild jeder Beat), Bommel schwingt nach (`uPompom`, Lage `pompom`), Lichterkette
+oben rückt eine Farbe (`uStep`, `uGarland`), Kerzen flackern (`uCandleA/B`; `candle_wax = false` = nur der Schein); Höhen =
+Brillengläser blitzen (`uGlasses`, `glasses`); Energie = Nase glüht (`uNose`); Spektrum = acht Glaskugeln an Fäden (`uBaubles`,
+`baubles`, `bauble_gap`, Größe `uBands0/1`); Drop = Kugeln zerspringen (`uPopT`), Lametta und Sterne (`uBurstT`), Mütze auf;
+Stille = Geste SCHLÄFT, Raum dunkel (`uAwake`), Kamin glimmt (`uFire`). Knüppel LINKS gütig (Küsschen `uKissT`), RECHTS streng:
+das goldene Buch (`uBook`, `book`, `BOOK_SECONDS` 5, leuchtet grün/rot, Urteil aus `VERDICTS`, mit Crew "<NAME>: ARTIG? ..."),
+OBEN Jubel, UNTEN müde. ENTER = HO HO HO (`uHohoT`, `HOHO_SECONDS` 6, goldene HO aus dem Mund `mouth`). SPACE / Kippschalter AN =
+ZU VIELE PLÄTZCHEN: drei Plätzchen fliegen in den Mund (`uCookie`), übel (`uQueasy`), Schwall Lametta `uBurpT`/`uBurpDir` mit
+Teilchen `uGarb0..15` aus `xmas_bits.png`; BACKSPACE = Zoom zurück. Mützen `santa_costumes.png` 8x2 à 256 (`COSTUME_NAMES`,
+`COSTUME_KIND` hat/eyes/nose/face -> `mask_fit`/`eyes_fit`/`nose_fit`/`face_fit`, `COSTUME_BEATS` 8-16, `COSTUME_EVERY` 45-90 s).
+Crew: jede zweite Mütze ist ein Gesicht ("DER WEIHNACHTSMANN IST HEUTE <NAME>", `uCrewP`/`uCrewQ`, `crew_fit` = Oval zwischen
+Mützenrand und Bart), Ereignis WER BIN ICH. WLED `santa`, `santa_mask|burp|hoho`; `led_state()`: flow, level, sparkle, burst_t0,
+bands, palette (Rot/Grün; Mütze = Zuckerstange; HO HO HO/Buch = Gold; Schwall = Grün/Gold), candle (Schlaf).
+`KITT_SANTA_POSE=n`, `KITT_SANTA_COSTUME=n`, `KITT_SANTA_CREW=<reihe>`, `KITT_SANTA_EVENT=burp|hoho|kiss|book|drop|burst|crew` nach
+`KITT_SANTA_AT` 1 s, `KITT_SANTA_ASSETS=<ordner>`. Test: `python -m visualizers.engine santa --test-signal --demo`.
+
+### Kaminzimmer (`visualizers/scenes/fireside.py`, Taste 6 / Lagerfeuer)
+Das ruhige Programm. Dasselbe Zimmer in vier deckungsgleichen Lichtstimmungen `fireside_day|dusk|eve|night.png` (Kamin mit Glut
+OHNE Flammen, Fenster, Christbaum mit Lichtern AUS, leeres Sofa), `day` 0..4 fließend (NACHMITTAG, DÄMMERUNG, HEILIGABEND, NACHT),
+je Stimmung `cycle_minutes` 3, nach `DAY_HOLD` 0.45 weiche Überblendung (`uDayA/uDayB/uDayMix`). Der Shader zeichnet: Kaminfeuer
+in der Öffnung `fire` (`uFireK`, Stufe folgt der Energie träge, Stille = nur Glut `ember`, Funkenstoß `uBurst`), Feuerschein im
+Raum, Lichterkette am Baum `tree` (acht Reihen = `uBands0/1`, vier Farbprogramme, `uTreeK`) mit Stern auf der Spitze, Schnee und
+Eisblumen im Fenster `window` (`window_grid`), Kerzen `candles`. Figuren `fireside_things.png` 8x3 à 192 in `uS0..15`/`uSP0..15`:
+Geschenke 0-7 unter dem Baum (`gifts`, von selbst alle 40-90 s), Katze 8-11 (`cat` vor dem Kamin bei Stille, `cat_tree` bei
+Musik), Eisenbahn 12-14 auf `track`, Teller 15 (`plate`), Gäste am Fenster 16-22, nachts zu `SANTA_CHANCE` 0.6 der Weihnachtsmann
+23 aus dem Kamin (`uSanta`, legt ein Geschenk ab, isst ein Plätzchen). Sofa `sofa`/`front`: Crew sitzt (`uC0..2`/`uCP0..2`,
+Körperbogen Spalte 2, `crew_seats`, `crew_size`), wippt im Beat, wechselt alle 60-150 s, jubelt beim Drop. LINKS/RECHTS Windböe,
+OBEN Geschenk dazu, UNTEN Eisenbahn schnelle Runde, ENTER der Baum geht an (nochmal = nächstes Farbprogramm; in der Dämmerung nach
+`TREE_AUTO_AFTER` von selbst), SPACE/BACKSPACE näher ans Feuer. Drop (höchstens alle 20 s) = Funkenstoß, alle Lichter voll; kein
+Blitz. WLED `fireside_day|dusk|eve|night` (Zustand), `fireside_tree`, `fireside_santa`; `led_state()`: fire, tree, bands, night,
+snow, level, sparkle, burst_t0. `KITT_FIRESIDE_DAY=0..3`, `KITT_FIRESIDE_EVENT=tree|gift|train|santa|drop|gust|crew|guest|cat|zoom`
+(Liste: erstes nach `KITT_FIRESIDE_AT` 3 s, dann alle 3 s), `KITT_FIRESIDE_CAL=1` zeichnet alle Zonen zum Einmessen,
+`KITT_FIRESIDE_CANDLES="x,y;x,y"`. Test: `python -m visualizers.engine fireside --test-signal --demo`.
+
+### Krampusnacht (`visualizers/scenes/krampus.py`, Taste 7 / Systemfehler)
+Technik von Grauland, harter Kontrast im Wechsel. Bilder `krampus_scene.png` (Weihnachtsdorf), `krampus_dark.png` (deckungsgleich,
+finster), Krampus `krampus_fig.png` 4x2 à 256x384 (0 steht, 1/2 schleicht, 3 greift nach oben, 4 zeigt, 5 beugt sich vor,
+6 erschrocken, 7 rennt), Gestalten `krampus_creatures.png` 4x3 à 256, `hero_sleigh.png` 8x1 à 256, `xmas_bits.png`. Phasen in
+Wellen (`PHASE_STRETCH`): 0 HEILIGABEND (`uVivid`, Lichterketten `garlands` als Lauflicht, Krampus kommt nach `KRAMPUS_AFTER`,
+Lichtfunken ziehen in seinen Korb `uBasket`/`uSuck`), 1 LICHT UM LICHT (sieben Kerzen oben `candles_y`, jede über ihrem Streifen;
+er löscht sie im Zickzack `order` -> `uOut0/uOut1`, der Streifen fällt ins dunkle Bild; "DIE DRITTE KERZE IST AUS"), 2 KRAMPUSNACHT
+(`uNight`: Schneesturm, rote Augenpaare, Ketten `uChains` rasseln zum Bass `uRattle`, bis vier Gestalten), 3 STILLE NACHT
+(`uSilence`, nur die eine Kerze `uCandle` an `candle`), dann Lichtwelle `uReturn` von der Kerze. Gegenschlag `uKontra` (jeder 8.
+Beat, bei viel Energie jeder 4.): im Dunkeln blitzt der Lichterglanz, im Hellen zuckt die Finsternis. Drop = alle Lichter an, der
+Krampus rennt. LINKS/RECHTS Laterne (warmer Fleck, bis vier), OBEN alle Glocken (`tower`), UNTEN Decke über den Kopf, ENTER der
+Schlitten kommt (Lichtspur, `sleigh_y`), SPACE/BACKSPACE Wunderkerzen; von selbst `AUTO_EVENT`. Crew: drei Dorfbewohner
+(`Resident`, `crew_spots`; jubeln, erstarren, ducken sich, Silhouette) und DIE LISTE DES KRAMPUS (`Poster`, `list_spots`: "WAR
+NICHT ARTIG / <NAME>", alle `LIST_EVERY` s ein anderer; "<NAME> STEHT AUF DER LISTE", nach dem Schlitten "<NAME> WAR DOCH ARTIG").
+WLED `krampus`, `krampus_dark|silence|drop|help|lantern`; `led_state()`: flow, palette 2, out (7), vivid, dark, level (nie unter
+0.5), sparkle, burst_t0, candle, snow, phase. `KITT_KRAMPUS_PHASE=0..3`, `KITT_KRAMPUS_TEST=left,right,up,down,enter,space,drop`
+nach `KITT_KRAMPUS_AT` 1,5 s, `--uniform uKontra=1` / `-1`. Test: `python -m visualizers.engine krampus --test-signal --demo`.
 
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)
 ENTER = Flug starten, Flug endet NUR per Kippschalter (SPACE oder BACKSPACE im Flug = Ankunft), nie von selbst
