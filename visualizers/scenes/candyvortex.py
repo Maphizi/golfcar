@@ -17,10 +17,15 @@ Der Modus lebt von selbst:
   kommt die Umkehrung von selbst, sonst selten (AUTO_EJECT).
 - Farbe: uHue rückt alle 8 Beats einen Schritt, Drop = Sprung + Halle umgefärbt (uHallT), Drehsinn wechselt.
 - Variation: uVariant 0 Watte, 1 Regenbogenspirale, 2 Bonbonwirbel (harte Pfefferminz-Streifen), Wechsel alle 30-60 s.
+- Die Crew (visualizers/engine/crew.py, Köpfe crew_heads.png): etwa jeder vierte Wurf von selbst und jeder dritte von
+  Hand ist einer von Marcs Kumpels (fliegt erschrocken an, wird wie alles andere zum Band gezogen, kommt bei der
+  Umkehrung lachend wieder heraus); selten DIE GANZE CREW als Karussell um die Schüssel (`crew_ride`, CREW_RIDE_SECONDS).
+  Ohne Crew-Bögen läuft alles wie zuvor.
 """
 from __future__ import annotations
 
 import logging
+import os
 import random
 import time
 from pathlib import Path
@@ -28,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+from visualizers.engine import crew as crewlib
 from visualizers.engine import images
 
 from launcher import wled
@@ -66,21 +72,34 @@ NAMES = ["GUMMIBÄR", "DONUT", "LOLLI", "CUPCAKE", "ZUCKERSTANGE", "SCHOKOLADE",
          "DISCOKUGEL", "GOLFBALL", "GOLFCART", "GARTENZWERG", "FLAMINGO-REIFEN", "GEBURTSTAGSTORTE", "PIÑATA", "KRONE"]
 SPUN = ("ZU WATTE GEDREHT", "ZU FÄDEN GEZOGEN", "AUFGEWICKELT", "VERSPONNEN", "FLAUSCHIG")
 DONE = ("ist jetzt Zuckerwatte", "wurde zu Fäden gezogen", "ist flauschig geworden")
+CREW_CELL = 100                       # uThrowN.y >= 100: Zelle aus crew_heads.png (Spalte + 4 * Reihe)
+CREW_AUTO_CHANCE = 0.25               # etwa jeder vierte Wurf von selbst ist ein Crew-Mitglied
+CREW_HAND_EVERY = 3                   # jeder dritte Wurf von Hand
+CREW_RIDE_SECONDS = 10.0              # Karussell DIE GANZE CREW: 1,3 s Anflug, eine Runde, 1,6 s Abflug nach außen
+AUTO_CREW_RIDE = (150.0, 300.0)       # ... von selbst (Energie > 0.4)
+CREW_RIDE_MAX = 8                     # so viele Köpfe kennt der Shader (uCrewRowsA/B)
 
 
 class Throw:
-    def __init__(self, rng: random.Random, cell: int, side: float, now: float):
+    def __init__(self, rng: random.Random, cell: int, side: float, now: float, member=None):
         self.cell = cell
+        self.member = member                 # crew.Member oder None (Objekt aus vortex_objects.png)
         self.side = side
         self.t0 = now
         self.dur = rng.uniform(*THROW_SECONDS)
         self.swirl = rng.choice((-1.0, 1.0))
         self.seed = rng.uniform(1.0, 200.0)
         self.y0 = rng.uniform(-0.2, 0.3)
-        self.name = NAMES[cell % len(NAMES)]
+        self.name = member.name if member is not None else NAMES[cell % len(NAMES)]
         self.verb = rng.choice(SPUN)
         self.reverse_t0: float | None = None
         self.reverse_p = 0.0
+
+    def cell_value(self) -> float:
+        """Zelle für den Shader: Crew-Kopf erschrocken (Anflug, Band) bzw. lachend (kommt wieder heraus)."""
+        if self.member is None:
+            return float(self.cell)
+        return float(CREW_CELL + self.member.head(crewlib.H_LAUGH if self.reverse_t0 is not None else crewlib.H_SHOCK))
 
     def progress(self, now: float) -> float:
         if self.reverse_t0 is not None:
@@ -105,12 +124,14 @@ class Controller:
         self.scene = images.load_rgba(ASSETS / "vortex_scene.png")
         self.objects = images.load_rgba(ASSETS / "vortex_objects.png")
         self.bits = images.load_rgba(ASSETS / "candy_bits.png")
+        self.crew = crewlib.load()
         self.center = tuple(float(v) for v in scene_cfg.get("center", [0.5, 0.5]))
         self.radius = float(scene_cfg.get("radius", 0.16))
         self.squash = float(scene_cfg.get("squash", 0.85))          # Höhe/Breite der Schüssel-Ellipse im Bild
         self.auto_throw = tuple(float(v) for v in scene_cfg.get("auto_throw", AUTO_THROW))
         self.auto_swarm = tuple(float(v) for v in scene_cfg.get("auto_swarm", AUTO_SWARM))
         self.auto_eject = tuple(float(v) for v in scene_cfg.get("auto_eject", AUTO_EJECT))
+        self.auto_crew = tuple(float(v) for v in scene_cfg.get("auto_crew", AUTO_CREW_RIDE))
         self.seed = self.rng.uniform(1.0, 100.0)
         now = time.monotonic()
         self.last = now
@@ -143,7 +164,13 @@ class Controller:
         self.throws: list[Throw | None] = [None] * SLOTS
         self.last_cells: list[int] = []
         self.last_throw_name = ""
+        self.last_throw_col = (255, 130, 200)
         self.last_throw_t = -10.0
+        self.hand_n = 0                                 # Würfe von Hand (jeder dritte ist Crew)
+        self.last_crew_row = -1
+        self.ride_t0: float | None = None               # Karussell DIE GANZE CREW
+        self.ride_rows: list[int] = []
+        self.ride_seed = 0.0
         self.spun = 0                                   # heute zu Watte gedrehte Objekte
         self.last_done = ""
         self.last_done_t = -10.0
@@ -162,13 +189,18 @@ class Controller:
         self.auto_throw_at = now + self.rng.uniform(*self.auto_throw) * 0.5
         self.auto_swarm_at = now + self.rng.uniform(*self.auto_swarm)
         self.auto_eject_at = now + self.rng.uniform(*self.auto_eject)
+        self.auto_crew_at = now + self.rng.uniform(*self.auto_crew)
+        self.test_event = os.environ.get("KITT_VORTEX_EVENT", "").strip().lower()      # crew | crewthrow
+        self.test_at = now + 3.0
         self.led_back_at: float | None = None
         self.demo_next = now + 3.0
         ok = lambda a: "ok" if a is not None else "fehlt"
-        log.info("Zuckerwattestrudel: Szene %s, Objekte %s, Süßigkeiten %s", ok(self.scene), ok(self.objects), ok(self.bits))
+        log.info("Zuckerwattestrudel: Szene %s, Objekte %s, Süßigkeiten %s, Crew %d", ok(self.scene), ok(self.objects),
+                 ok(self.bits), len(self.crew))
 
     # -- Aktionen ----------------------------------------------------------
-    def throw(self, side: str, auto: bool = False) -> None:
+    def throw(self, side: str, auto: bool = False, crew: bool | None = None) -> None:
+        """crew: None = würfeln (von selbst CREW_AUTO_CHANCE, von Hand jeder CREW_HAND_EVERY.), True/False = erzwingen."""
         now = time.monotonic()
         if self.eject_t0 is not None:                   # während die Maschine ausspuckt, nimmt sie nichts an
             return
@@ -178,11 +210,27 @@ class Controller:
             if self.throws[slot].progress(now) < 0.6:
                 return
             self._swallowed(self.throws[slot], now)     # das älteste Band ist fast drin: zählt als verschluckt
-        pool = [c for c in range(24) if c not in self.last_cells[-6:]]
-        cell = self.rng.choice(pool)
-        self.last_cells.append(cell)
-        self.throws[slot] = Throw(self.rng, cell, -1.0 if side == "left" else 1.0, now)
+        member = None
+        if self.crew:
+            if crew is None:
+                if auto:
+                    crew = self.rng.random() < CREW_AUTO_CHANCE
+                else:
+                    self.hand_n += 1
+                    crew = self.hand_n % CREW_HAND_EVERY == 0
+            if crew:                                    # nie zweimal derselbe hintereinander, keiner, der schon kreist
+                busy = [th.member.row for th in self.throws if th is not None and th.member is not None]
+                member = self.crew.pick(self.rng, avoid=busy + [self.last_crew_row])
+        if member is not None:
+            cell = 0
+            self.last_crew_row = member.row
+        else:
+            pool = [c for c in range(24) if c not in self.last_cells[-6:]]
+            cell = self.rng.choice(pool)
+            self.last_cells.append(cell)
+        self.throws[slot] = Throw(self.rng, cell, -1.0 if side == "left" else 1.0, now, member)
         self.last_throw_name = self.throws[slot].name
+        self.last_throw_col = member.color if member is not None else (255, 130, 200)
         self.last_throw_t = now
         self._led_event("candyvortex_throw", now + 3.0)
         log.info("Geworfen: %s von %s%s", self.throws[slot].name, "links" if side == "left" else "rechts", " (von selbst)" if auto else "")
@@ -208,6 +256,22 @@ class Controller:
         self.auto_eject_at = now + self.rng.uniform(*self.auto_eject)
         self._led_event("candyvortex_eject", now + EJECT_SECONDS)
         log.info("Umkehrung: die Maschine spuckt alles aus%s", " (Schüssel voll)" if full else (" (von selbst)" if auto else ""))
+
+    def crew_ride(self, auto: bool = False) -> None:
+        """DIE GANZE CREW dreht als Karussell eine Runde um die Schüssel und fliegt dann nach außen weg."""
+        now = time.monotonic()
+        self.auto_crew_at = now + self.rng.uniform(*self.auto_crew)
+        if not self.crew or self.eject_t0 is not None or self.ride_t0 is not None:
+            return
+        rows = [m.row for m in self.crew.members]
+        self.rng.shuffle(rows)
+        self.ride_rows = rows[:CREW_RIDE_MAX]
+        self.ride_seed = self.rng.uniform(0.0, 6.28)
+        self.ride_t0 = now
+        self.burst_t0 = now
+        self.rings.append(now)
+        self._led_event("candyvortex_beam", now + 3.0)
+        log.info("Die ganze Crew dreht eine Runde (%d Köpfe)%s", len(self.ride_rows), " (von selbst)" if auto else "")
 
     def beam(self, auto: bool = False) -> None:
         now = time.monotonic()
@@ -280,13 +344,14 @@ class Controller:
     # -- Engine ------------------------------------------------------------
     def images(self) -> dict:
         pick = lambda a: a if a is not None else self.blank
-        return {"uSceneTex": (pick(self.scene), 1), "uObjTex": (pick(self.objects), 1), "uBitsTex": (pick(self.bits), 1)}
+        return {"uSceneTex": (pick(self.scene), 1), "uObjTex": (pick(self.objects), 1), "uBitsTex": (pick(self.bits), 1),
+                "uCrewTex": (pick(self.crew.heads), 1)}
 
     def uniform_names(self):
         names = ["uSceneTex", "uObjTex", "uBitsTex", "uSceneSize", "uObjSize", "uBitsSize", "uSeed", "uCenter", "uRadius",
                  "uSquash", "uFill", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive", "uBeatPulse", "uBeatStep", "uStep",
                  "uStepPhase", "uPattern", "uFlash", "uHallT", "uHue", "uSpinT", "uZoom", "uSwarmT", "uEjectT", "uBeamT",
-                 "uVariant"]
+                 "uVariant", "uCrewTex", "uCrewSize", "uCrewRows", "uCrewRide", "uCrewRowsA", "uCrewRowsB"]
         names += [f"uRing{i}" for i in range(6)]
         names += [f"uShock{i}" for i in range(SHOCKS)]
         for i in range(SLOTS):
@@ -380,6 +445,19 @@ class Controller:
                 self.eject(auto=True)
             else:
                 self.auto_eject_at = now + 10.0
+        if self.crew and now >= self.auto_crew_at:
+            if live and self.energy > 0.4 and self.eject_t0 is None:
+                self.crew_ride(auto=True)
+            else:
+                self.auto_crew_at = now + 8.0
+        if self.test_event and now >= self.test_at:
+            ev, self.test_event = self.test_event, ""
+            if ev == "crew":
+                self.crew_ride()
+            elif ev == "crewthrow":
+                self.throw(self.rng.choice(("left", "right")), crew=True)
+        if self.ride_t0 is not None and (now - self.ride_t0 >= CREW_RIDE_SECONDS or self.eject_burst_done and self.eject_t0 is not None):
+            self.ride_t0 = None
         eject_t = -1.0
         if self.eject_t0 is not None:
             eject_t = now - self.eject_t0
@@ -402,10 +480,11 @@ class Controller:
             self.led_back_at = None
             wled.apply_mode_async("candyvortex")
         if self.demo and now >= self.demo_next:
-            pick = self.rng.choice(("left", "right", "left", "right", "swarm", "eject", "beam", "drop", "variant"))
+            pick = self.rng.choice(("left", "right", "left", "right", "swarm", "eject", "beam", "drop", "variant")
+                                   + (("crew",) if self.crew else ()))
             {"left": lambda: self.throw("left"), "right": lambda: self.throw("right"), "swarm": self.swarm,
              "eject": self.eject, "beam": self.beam, "drop": lambda: self._drop(now),
-             "variant": lambda: self._next_variant(now)}[pick]()
+             "variant": lambda: self._next_variant(now), "crew": self.crew_ride}[pick]()
             self.demo_next = now + 7.0
         size = lambda a: (float(a.shape[1]), float(a.shape[0])) if a is not None else (1.0, 1.0)
         out = {
@@ -419,7 +498,13 @@ class Controller:
             "uSwarmT": (now - self.swarm_t0) if self.swarm_t0 is not None else -1.0, "uEjectT": eject_t,
             "uBeamT": (now - self.beam_t0) if now - self.beam_t0 < BEAM_SECONDS else -1.0,
             "uVariant": (float(self.variant), float(self.variant_prev), min(1.0, (now - self.variant_t0) / VARIANT_BLEND)),
+            "uCrewSize": size(self.crew.heads), "uCrewRows": float(self.crew.rows),
         }
+        rr = [float(r) for r in self.ride_rows] + [-1.0] * CREW_RIDE_MAX
+        riding = self.ride_t0 is not None
+        out["uCrewRide"] = ((now - self.ride_t0) if riding else -1.0, float(len(self.ride_rows)) if riding else 0.0,
+                            CREW_RIDE_SECONDS, self.ride_seed)
+        out["uCrewRowsA"], out["uCrewRowsB"] = tuple(rr[0:4]), tuple(rr[4:8])
         for i in range(6):
             out[f"uRing{i}"] = max(0.0, now - self.rings[i]) if i < len(self.rings) else 99.0
         for i in range(SHOCKS):
@@ -435,7 +520,7 @@ class Controller:
                 out[f"uThrow{i}"] = (0.0, 0.0, 0.0, 0.0)
                 out[f"uThrowPar{i}"] = (0.0, 0.0, 0.0, 0.0)
             else:
-                out[f"uThrow{i}"] = (max(0.0, min(1.0, th.progress(now))), float(th.cell), th.side, th.seed)
+                out[f"uThrow{i}"] = (max(0.0, min(1.0, th.progress(now))), th.cell_value(), th.side, th.seed)
                 out[f"uThrowPar{i}"] = (th.swirl, 1.0 if th.reverse_t0 else 0.0, th.y0, 0.0)
         return out
 
@@ -458,11 +543,14 @@ class Controller:
                 label = f"{th.name}  -  {int(p * 100):02d} % {th.verb}"
             else:
                 label = f"{th.name}  -  WIRD ANGESAUGT"
-            out.append((label, 0.018, 0.5, y, blue, a))
+            out.append((label, 0.018, 0.5, y, th.member.color if th.member is not None else blue, a))
             y += 0.035
+            if th.member is not None and th.member.line:          # Eigenheit aus crew.toml als kleine zweite Zeile
+                out.append((f"{th.name} {th.member.line}", 0.013, 0.5, y - 0.006, white, 0.75 * a))
+                y += 0.024
         tt = now - self.last_throw_t
         if tt < 2.0:
-            out.append((self.last_throw_name, 0.035, 0.5, 0.86, pink, min(1.0, tt * 5.0) * min(1.0, (2.0 - tt) * 2.0)))
+            out.append((self.last_throw_name, 0.035, 0.5, 0.86, self.last_throw_col, min(1.0, tt * 5.0) * min(1.0, (2.0 - tt) * 2.0)))
         dt_ = now - self.last_done_t
         if dt_ < 3.0:
             out.append((self.last_done.upper(), 0.02, 0.5, 0.14, white, 0.85 * min(1.0, dt_ * 4.0) * min(1.0, (3.0 - dt_) * 1.5)))
@@ -473,6 +561,12 @@ class Controller:
                 out.append(("DIE SCHÜSSEL IST VOLL" if self.eject_full else "U M K E H R U N G", 0.045, 0.5, 0.82, white, 0.95 * a))
             else:
                 out.append(("B O N B O N R E G E N", 0.05, 0.5, 0.82, white, 0.95 * a))
+        elif self.ride_t0 is not None:
+            rt = now - self.ride_t0
+            a = min(1.0, rt / 0.5) * min(1.0, max(0.0, CREW_RIDE_SECONDS - rt) / 1.2)
+            out.append(("DIE GANZE CREW DREHT EINE RUNDE", 0.04, 0.5, 0.2, white, 0.95 * a))
+            names = "  ·  ".join(m.name for r in self.ride_rows for m in self.crew.members if m.row == r)
+            out.append((names, 0.016, 0.5, 0.255, pink, 0.8 * a))
         elif now - self.beam_t0 < 1.4:
             out.append(("R E G E N B O G E N S T R A H L", 0.035, 0.5, 0.2, white, 1.0 - (now - self.beam_t0) / 1.4))
         elif self.swarm_t0 is not None and now - self.swarm_t0 < 2.0:
