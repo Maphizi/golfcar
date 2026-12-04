@@ -494,9 +494,9 @@ class Controller:
                 "uThiefTex": (tex(self.thief_tex), 1)}
 
     def led_state(self) -> dict:
-        """LED-Board, Programm "rainbow": der Regenbogen wandert mit der gerittenen Strecke, Glitzer mit den Höhen,
+        """LED-Board, Programm "candy": der Regenbogen wandert mit der gerittenen Strecke, Glitzer mit den Höhen,
         beim Farbdieb verliert die Kette Farbe, große Ereignisse (Booster, Looping, Tor, Donut, Konfetti) als Welle."""
-        return {"program": "rainbow", "flow": float(self.dist / 60.0), "sat": float(1.0 - 0.85 * self.grey_k),
+        return {"flow": float(self.dist / 60.0), "sat": float(1.0 - 0.85 * self.grey_k),
                 "level": float(0.45 + 0.4 * self.live_s + 0.15 * self.boost_k) * (1.0 if self.riding else 0.6),
                 "sparkle": float(min(1.0, self.high_s * 1.4 + 0.5 * self.stars_k)), "burst_t0": float(self.burst_t0),
                 "hue": float((self.stripe / 7.0) % 1.0), "speed": float(self.speed)}
@@ -654,7 +654,7 @@ class Controller:
             "uDonutSize": size(self.donut), "uBitsSize": size(self.bits), "uThiefSize": size(self.thief_tex),
             "uSeed": self.seed, "uBassS": self.bass_s, "uMidS": self.mid_s, "uHighS": self.high_s, "uEnergy": self.energy,
             "uLive": self.live_s, "uBeatPulse": self.beat_pulse, "uBeatAge": min(9.0, now - self.last_beat),
-            "uStripe": self.stripe % 7.0, "uHue": self.hue, "uSpeed": self.speed, "uDist": self.dist % 1000.0,
+            "uStripe": self.stripe % 7.0, "uHue": self.hue, "uSpeed": self.speed, "uDist": self.dist % 16000.0,
             "uGallop": self.gallop % (200.0 * math.pi), "uRiding": 1.0 if self.riding else 0.0,
             "uCurve": (self.c0 * 0.5, (self.c1 - self.c0) / (6.0 * Z_FAR)), "uHill": self.hill, "uPan": self.pan % 1000.0,
             "uCamX": self.lane * LANE_W, "uLaneVel": self.lane_vel, "uRoll": roll,

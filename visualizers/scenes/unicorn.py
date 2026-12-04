@@ -446,7 +446,7 @@ class Controller:
 
     # -- Engine ------------------------------------------------------------
     def led_state(self) -> dict:
-        """LED-Board (Programm "rainbow"): Regenbogen wandert mit `flow`, Grundton `hue` = Mähnenfarbe, Schlaf = dunkel,
+        """LED-Board (Programm "candy"): Regenbogen wandert mit `flow`, Grundton `hue` = Mähnenfarbe, Schlaf = dunkel,
         Glitzer mit den Höhen, Welle beim letzten großen Ereignis (Drop, Kostüm, Rülpser), dazu die acht Ballon-Bänder."""
         return {"flow": self.flow, "sat": 1.0, "level": 0.2 + 0.8 * self.awake, "sparkle": min(1.0, self.high_s * 1.3),
                 "burst_t0": self.big_t0, "hue": (self.hue / (2.0 * math.pi)) % 1.0, "bands": list(self.bands)}

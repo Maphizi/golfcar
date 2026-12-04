@@ -227,6 +227,11 @@ controller = "rainbowride" # Regenbogenrutsche (Regenbogen-Taste 2)
 render_scale = 0.6
 horizon = 0.5              # Horizont der Wolkenreiche (Anteil, y von unten)
 realm_every = [70, 120]    # Sekunden Ritt zwischen zwei Wolkenreichen (Wolkentor)
+screen_horizon = 0.54      # Horizont auf dem Schirm (Bahn endet dort)
+auto_start = 4             # s bis das Einhorn von selbst losreitet
+restart_after = 20         # s Pause nach dem Anhalten
+rider_cells = 4            # 1 = nur die Zelle "geradeaus", falls der Bogen unsauber kommt
+rider_size = 0.7           # Zellenhöhe des Einhorns in Bildhöhen
 
 [scenes.candyvortex]
 shader = "candyvortex"

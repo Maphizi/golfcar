@@ -469,6 +469,37 @@ Mitte), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 
+### Regenbogenrutsche (`visualizers/scenes/rainbowride.py`, Taste 2)
+Ritt auf dem Einhorn über eine Regenbogenbahn; anders als Neonfahrt/Zeitsprung ist die Bahn NICHT im Bild, der Shader rechnet
+sie als Pseudo-3D-Strecke (Welteinheiten: Kamerahöhe 1, `ROAD_W` 1.35 halbe Breite, `V` 16 Einheiten/s bei Tempo 1): Mitte
+X(z) = `uCurve`.x z² + .y z³ (aus `_curve(s)` hier und `Z_FAR` 40 voraus), Höhe `uHill` z² (`_hill`, Kuppen nur 20 %), je
+Bildpunkt geschlossen gelöst (z, Querlage), sieben Farbstreifen `uStripe` (je Beat einen Platz weiter), Querbänder alle 4
+Einheiten, Glitzerkante, Wolkenpolster, Beat-Welle `uBeatAge`. Hintergrund = Platte des Wolkenreichs `ride_realm_0..5.png`
+(`REALMS`: Name, Zeile, Dunstfarbe `uHaze`, Nacht `uNight`; schwenkt mit `uPan`, fehlende werden übersprungen, ganz ohne
+Platte Himmelsverlauf). Tempo `uSpeed` = Energie + Beat-Schub + Booster, Stille = Schritt. Autopilot: nach `AUTO_START` 4 s
+von selbst los (ENTER sofort, im Ritt = Booster; SPACE/BACKSPACE = anhalten, nach `RESTART_AFTER` 20 s wieder los),
+`_autopilot()` wählt alle 0,2 s die Spur aus `LANE_SLOTS` (Schätze holen, Hindernisse/Verkehr ab `react_z` umreiten, bei hohem
+Tempo selten zu spät = Stolpern, bis 3 Sterne weg), LINKS/RECHTS überstimmt `MANUAL_SECONDS` 4 s (`uCamX` = Spur x `LANE_W`
+0.84), OBEN Konfettikanone `uConfT`, UNTEN Welt steht kopf (`flip_k` in `uRoll`, zurück nach `FLIP_SECONDS` 14). `Sprite`
+(Strecke `s`, Querlage `lat`): kinds 0 Verkehr `ride_traffic.png` 8x2 à 192 (`TRAFFIC_NAMES`), 1 Bahnrand `ride_side.png` 8x2
+à 256, 2 `ride_items.png` 8x2 à 128 (Reihe 0 Schätze `TREASURE_NAMES`/`TREASURE_VALUE`, Reihe 1 Hindernisse
+`OBSTACLE_NAMES`), 3 Farbdieb `greyland_thief.png` 4x2 à 256x384 -> `uSpr[0..13]` = (Art x 100 + Zelle, Querlage, z, Seed),
+von fern nach nah sortiert, Hüllrechteck vor dem Texturzugriff; Einsammeln bei `Z_PASS` 2.3 (`uCollect`, Zähler STERNE).
+Flieger `ride_flyers.png` 8x2 à 192 als `uFly[0..3]`. Einhorn `ride_rider.png` 4x1 à 512 (`uRider` = Zelle, Größe: 0 gerade,
+1/2 Spurwechsel, 3 Sprint; `rider_cells`, `rider_size` 0.7), wippt mit `uGallop`, Mähne weht und wechselt die Farbe (`uHue`,
+nur satte Pixel, das goldene Horn färbt mit). Wolkentor `gate()` alle `realm_every` 70-120 s: `uGateT`/`uGateLen` (`GATE_LEN`
+4,2 s, Wolke wächst vom Fluchtpunkt, in der Mitte tauscht Python die Platte, reißt wieder auf). `EVENTS` alle 30-60 s: LOOPING
+(`LOOP_SECONDS` 3,2, ganze Drehung in `uRoll`), DONUT-TOR (`ride_donut.png`, `uDonutZ`, Durchflug +5 `uDonutFlash`),
+BONBONREGEN (`uCandyK`, `candy_bits.png` 8x2 à 128), STERNSCHNUPPEN (`uStarsK`, Sterne in Reihen), REGENBOGEN-BOOSTER
+(`uBoostK`), selten DER FARBDIEB (Graustück `uGrey` = z von/bis aus `GREY_BEFORE`/`GREY_AFTER`, `uGreyK` entfärbt das
+Einhorn); Drop = Booster + Looping. Donut und Dieb kommen auch im Schritt mit mindestens 6,5 Einheiten/s heran. `uDist` läuft
+alle 16000 Einheiten um (Vielfaches der Querbänder). WLED `rainbowride`, `rainbowride_boost|gate|loop|grey` (`led_back_at` setzt
+zurück); `led_state()` -> Programm `candy` (`flow` = Strecke/60, `sat`, `level`, `sparkle`, `burst_t0`, `hue`, `speed`; kein
+`program` im Zustand, das würde `SCENE_BASE` überstimmen). `[scenes.rainbowride] horizon` (Platte), `screen_horizon` 0.54,
+`realm_every`, `auto_start`, `restart_after`, `rider_cells`, `rider_size`. `KITT_RIDE_EVENT=loop|donut|candy|stars|boost|thief|
+gate|confetti|flip|stumble` nach `KITT_RIDE_AT` 3 s, `KITT_RIDE_REALM=0..5` = Startreich.
+Test: `python -m visualizers.engine rainbowride --test-signal --demo`.
+
 ### Zuckerwattestrudel (`visualizers/scenes/candyvortex.py`, Taste 3 / Schwarzes Loch)
 Wie Der Kern: `Throw` (Zelle 0-23 aus `vortex_objects.png` 6x4 à 192, `NAMES`), `SLOTS` 3, `THROW_SECONDS` 40-60 -> `uThrow0..2`
 (Fortschritt, Zelle, Seite, Seed) / `uThrowPar0..2` (Drehsinn, rückwärts, Starthöhe). Die Watte rechnet der Shader (kein Bild):
