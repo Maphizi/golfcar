@@ -19,7 +19,7 @@ FARBDIEB (ein Stück Bahn wird grau). Drop = Booster + Looping.
 Tasten: ENTER = losreiten bzw. Booster, Kippschalter (SPACE/BACKSPACE) = anhalten/weiter, LINKS/RECHTS = Spur,
 OBEN = Konfettikanone, UNTEN = Welt steht kopf (nochmal = zurück, sonst nach `FLIP_SECONDS`).
 Test: python -m visualizers.engine rainbowride --test-signal --demo; KITT_RIDE_EVENT=loop|donut|candy|stars|boost|thief|
-gate|confetti|flip löst nach KITT_RIDE_AT (3) s genau das aus, KITT_RIDE_REALM=0..5 = Startreich.
+gate|confetti|flip|stumble löst nach KITT_RIDE_AT (3) s genau das aus, KITT_RIDE_REALM=0..5 = Startreich.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ EVENT_KEYS = {"loop": EV_LOOP, "donut": EV_DONUT, "candy": EV_CANDY, "stars": EV
 # Strecke (Welteinheiten: Kamerahöhe über der Bahn = 1)
 V = 16.0                              # Einheiten je Sekunde bei Tempo 1
 ROAD_W = 1.35                         # halbe Bahnbreite
-LANE_W = 0.95                         # Querlage der äußeren Spur (Spur -1..1)
+LANE_W = 0.84                         # Querlage der äußeren Spur (Spur -1..1)
 Z_SPAWN = 46.0                        # so weit vorne entstehen Sprites
 Z_FAR = 40.0                          # Vorausschau der Kurve (uCurve)
 Z_PASS = 2.3                          # hier ist das Einhorn: einsammeln / stolpern
@@ -409,7 +409,7 @@ class Controller:
             z = sp.s - self.dist
             if not sp.passed and z <= Z_PASS and sp.kind in (KIND_ITEM, KIND_TRAFFIC):
                 sp.passed = True
-                if abs(sp.lat - cam) < 0.42:
+                if abs(sp.lat - cam) < 0.38:
                     if sp.treasure():
                         self.stars += TREASURE_VALUE[sp.cell]
                         self.collect_t0, self.collect_cell = now, sp.cell
@@ -649,7 +649,7 @@ class Controller:
             "uSeed": self.seed, "uBassS": self.bass_s, "uMidS": self.mid_s, "uHighS": self.high_s, "uEnergy": self.energy,
             "uLive": self.live_s, "uBeatPulse": self.beat_pulse, "uBeatAge": min(9.0, now - self.last_beat),
             "uStripe": self.stripe % 7.0, "uHue": self.hue, "uSpeed": self.speed, "uDist": self.dist % 1000.0,
-            "uGallop": self.gallop % 1000.0, "uRiding": 1.0 if self.riding else 0.0,
+            "uGallop": self.gallop % (200.0 * math.pi), "uRiding": 1.0 if self.riding else 0.0,
             "uCurve": (self.c0 * 0.5, (self.c1 - self.c0) / (6.0 * Z_FAR)), "uHill": self.hill, "uPan": self.pan % 1000.0,
             "uCamX": self.lane * LANE_W, "uLaneVel": self.lane_vel, "uRoll": roll,
             "uHorizon": self.screen_h, "uPlateH": self.plate_h, "uHaze": haze, "uNight": night,

@@ -151,7 +151,7 @@ void main() {
         R = max(R, mm);
         float wet = 1.0 - smoothstep(0.15, 1.1, age);                         // erst deckende Farbe, dann zieht sie ein
         float rim = smoothstep(edge - 0.035, edge - 0.012, rr) * m * (1.0 - erode);
-        float pa2 = clamp(mm * wet + rim * 0.55 + max(spr, drip) * 0.7 * (1.0 - erode), 0.0, 1.0);
+        float pa2 = clamp(mm * wet + rim * 0.55 + max(spr, drip * (1.0 - m)) * 0.7 * (1.0 - erode), 0.0, 1.0);
         paintCol = mix(paintCol, sc.rgb * (0.85 + 0.25 * noise(d * 40.0 + sc.a)), pa2);
         paintA = max(paintA, pa2);
     }

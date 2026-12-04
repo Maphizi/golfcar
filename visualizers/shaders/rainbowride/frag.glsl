@@ -239,12 +239,13 @@ void main() {
         if (kind > 1.5 && kind < 2.5 && !treasure) sc += vec3(1.0, 0.3, 0.2) * smoothstep(12.0, 3.0, sz) * (0.5 + 0.5 * sin(t * 16.0)) * 0.3;
         sc = mix(sc, uHaze, 0.5 * smoothstep(20.0, 46.0, sz));
         col = mix(col, sc, a);
+        float edge = smoothstep(1.0, 0.55, max(abs(d.x), abs(d.y)));     // Lichthof/Aura laufen zum Hüllrand auf null
         if (treasure) {                                                                                 // Lichthof
-            float halo = exp(max(-dot(d, d) * 2.2, -60.0)) * smoothstep(46.0, 30.0, sz);
+            float halo = exp(max(-dot(d, d) * 2.2, -60.0)) * edge * smoothstep(46.0, 30.0, sz);
             col += vec3(1.0, 0.9, 0.5) * halo * (0.12 + 0.25 * uBeatPulse) * (1.0 - s.a);
         }
         if (kind > 2.5) {                                                                               // Farbdieb: graue Aura
-            float aura = exp(max(-dot(d, d) * 1.2, -60.0));
+            float aura = exp(max(-dot(d, d) * 1.2, -60.0)) * edge;
             col = mix(col, vec3(luma(col)) * 0.8, aura * 0.6 * (1.0 - s.a));
         }
     }

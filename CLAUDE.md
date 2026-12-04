@@ -524,6 +524,32 @@ das Einhorn; keine Blitze. WLED `cloudmeadow_dawn|day|sunset|night` (Zustand), `
 `[scenes.cloudmeadow] horizon`, `blanket`, `cycle_minutes`, `rainbow`, `suns`, `moon`, `sheep_y`, `sheep_right`, `bird_right`,
 `start_day`. Test: `python -m visualizers.engine cloudmeadow --test-signal --demo` (`KITT_MEADOW_DAY=3` hält die Nacht fest).
 
+### Grauland (`visualizers/scenes/greyland.py`, Taste 7 / Systemfehler)
+Der Farbdieb saugt dem Dorf die Farbe aus. Bilder `assets/rainbow/`: `greyland_scene.png`, `greyland_dead.png` (deckungsgleich,
+fehlt es: graues Szenenbild), Dieb `greyland_thief.png` 4x2 à 256x384 (`T_STAND, T_LEFT, T_RIGHT, T_UP, T_FRONT, T_LEAN, T_SCARED,
+T_RUN`), Gestalten `greyland_creatures.png` 4x3 à 256, `hero_unicorn.png` 8x1 à 256, `candy_bits.png` 8x2 à 128; alles über
+`images.load_rgba`, fehlende Bilder = 4x4-Ersatz. Phasen in Wellen (`PHASE_LEN` 20/42/36/11 s x `PHASE_STRETCH` 0.75-1.35,
+`PHASE_NAMES`): 0 DER FARBDIEB KOMMT (Ströme zum Trichter `uFunnel`, `uSuck`), 1 FARBE UM FARBE (`dead[7]` Rot..Violett je
+`DIE_SECONDS` 5,5 s -> `uDead0`/`uDead1`, Shader entsättigt nach Farbton: Stützstellen `HC`, `deadAt()`; sterbende Farbe flackert
+und läuft in Nasen aus; Overlay "ROT IST WEG"), 2 GRAULAND (`uGrey` Rauschauflösung ins tote Bild über `GREY_SECONDS` 9 s, Teer
+`uTar` über `TAR_SECONDS` 24 s, Ascheregen, bis `N_CRE` 4 Gestalten `uCre0..3`/`uCreP0..3`, Dieb beugt sich vor), 3 STILLE
+(`uSilence`, nur der Herzpunkt `uHeart` = x, y, Puls bleibt farbig), dann `_color_return` vom Herzen und von vorn. Dieb `uThief`
+(x, Fuß y, Höhe, Zelle) / `uThiefP` (Sichtbarkeit, vorige Zelle, Mischung, gespiegelt), schleicht mit `THIEF_SPEED`, flieht
+`THIEF_FLEE` 3,5 s. Bass = Herzschlag/Vignette `uGloom`, Beat = `uCut`, Drop = `_drop`: Welle `uReturn` (Alter, x, y) über
+`RETURN_SECONDS` 2,4 s, alles bunt, Dieb erschrickt, danach stirbt die Farbe neu (Schonfrist je Farbe). Farbe zurück über die
+Maske R im Shader: LINKS/RECHTS `bucket()` Klecks `uSplat0..3` (x, y, Radius, Alter; Flug `SPLAT_FLY` 0,45 s, hält `SPLAT_LIFE`
+8 s) / `uSplatC0..3` (Farbe aus `PAINTS`, Seed), OBEN `cannon()` `uCannonT` (`CANNON_SECONDS` 5), UNTEN `toggle_blanket()`
+`uBlanket` + Taschenlampe `uLamp` (höchstens `BLANKET_MAX` 30 s), ENTER `call_help()` Einhorn `uHero` (Alter, Fußlinie, Bild,
+`HERO_RUN` 3,2 s; Farbspur `HERO_TRAIL` 9 s), SPACE/BACKSPACE `confetti()` `uBomb` (`BOMB_SECONDS` 3,4), `uRestore` hebt kurz
+alles. Von selbst alle `AUTO_EVENT` 16-34 s ein Eimer oder die Kanone; Flüstern `WHISPERS`, `SILENCE_LINES`. Ampel oben: sieben
+Punkte, jeder stirbt mit seiner Farbe. Je Pixel höchstens drei Plattenzugriffe (Szene bilinear, Schliere einfach, totes Bild
+bilinear), Sprites nur im Hüllrechteck. WLED `greyland`, `greyland_grey`, `greyland_blackout` (Stille), `greyland_drop`,
+`greyland_help`, `greyland_splash`; `led_state()`: `flow`, `sat`, `grey` (7, Rot zuerst), `level`, `sparkle`, `burst_t0`, `heart`
+(nur in der Stille), `phase`. `[scenes.greyland] heart = [x, y]`, `thief_size`, `thief_y`, `funnel_up`, `funnel_front` (Trichter
+in Zelle 3/4), `hero_y`. `KITT_GREYLAND_PHASE=0..3` = Startphase, `KITT_GREYLAND_TEST=left,right,up,down,enter,space,drop` löst
+nach 1,5 s Tasten aus; Demo = 3,5x schneller und alle 4 s eine Taste.
+Test: `python -m visualizers.engine greyland --test-signal --demo`.
+
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)
 ENTER = Flug starten, Flug endet NUR per Kippschalter (SPACE oder BACKSPACE im Flug = Ankunft), nie von selbst
 (Demo: cruise_seconds). Ereignisse alle 30–60 s (`EVENTS`): Asteroidenfeld, Farbnebel, Sonne, Wurmloch,
