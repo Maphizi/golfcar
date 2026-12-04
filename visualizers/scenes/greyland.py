@@ -25,6 +25,12 @@ alle Farben). Unten = unter die Decke (dunkel, nur ein wandernder Taschenlampenk
 Einhorn zu Hilfe (assets/rainbow/hero_unicorn.png, 8x1 à 256, galoppiert durchs Bild und zieht eine breite Farbspur, die
 langsam wieder vergraut). Kippschalter AN/AUS = Konfettibombe (assets/rainbow/candy_bits.png, 8x2 à 128, Farbstoß).
 Ohne Tasten kommen Eimer, Kanone und Einhorn bei Musik gelegentlich von selbst (AUTO_EVENT).
+Die Crew (visualizers/engine/crew.py, sobald ihre Bögen da sind): bis zu drei von Marcs Kumpels wohnen im Dorf (`Resident`,
+Plätze `crew_spots`), jubeln im Regenbogenland im Beat, erstarren, wenn der Dieb kommt, zucken, wenn eine Farbe stirbt, und
+stehen in Grauland gebeugt und grau da (sie sind Teil des Bilds und vergrauen mit der Welt; Kleckse, Kanone und Einhorn geben
+auch ihnen die Farbe zurück). In Grauland hängen Vermisstenzettel (`Poster`, Plätze `poster_spots`): "VERMISST / DIE FARBE VON
+<NAME>", alle POSTER_EVERY s ein anderes Mitglied; beim Farb-Gegenschlag ist das Foto kurz bunt und lacht, kehrt die Farbe
+zurück, fliegen die Zettel davon. Einblendungen "<NAME> IST JETZT GRAU" und nach dem Einhorn "<NAME> HAT SEINE FARBE WIEDER".
 Unheimlich, aber nie brutal. LED-Board: led_state() für das Programm "candy" (Sättigung, tote Farben, Herz, vivid/murk).
 Test: python -m visualizers.engine greyland --test-signal --demo   (KITT_GREYLAND_TEST=left,up,enter löst Tasten nach 1,5 s aus)
 """
@@ -40,6 +46,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+from visualizers.engine import crew as crewlib
 from visualizers.engine import images
 
 from launcher import wled
@@ -78,6 +85,15 @@ AUTO_EVENT = (16.0, 34.0)             # Eimer / Kanone / Einhorn von selbst (nur
 THIEF_SPEED = 0.035                   # Bildbreiten je Sekunde (schleichen)
 THIEF_FLEE = 3.5                      # s Flucht nach dem Schreck
 T_STAND, T_LEFT, T_RIGHT, T_UP, T_FRONT, T_LEAN, T_SCARED, T_RUN = range(8)
+N_RES = 3                             # Dorfbewohner aus der Crew
+N_POST = 2                            # Vermisstenzettel gleichzeitig
+RES_SPOTS = ((0.34, 0.08), (0.5, 0.1), (0.66, 0.08))    # x, Fußlinie (y von unten); [scenes.greyland] crew_spots
+POST_SPOTS = ((0.2, 0.6), (0.8, 0.56))                   # Mitte der Zettel; [scenes.greyland] poster_spots
+RES_JUMP = 0.36                       # s je Hüpfer
+RES_DODGE = 0.14                      # so viel Abstand halten die Bewohner zum Dieb (Bildbreiten)
+POSTER_EVERY = 8.0                    # s bis der nächste Zettel ein anderes Mitglied zeigt
+POSTER_IN, POSTER_OUT = 0.6, 1.3      # Zettel klatscht an / fliegt davon
+CREW_MSG_SECONDS = 3.4
 PAINTS = [("ROT", (1.0, 0.16, 0.2)), ("ORANGE", (1.0, 0.55, 0.1)), ("GELB", (1.0, 0.88, 0.15)), ("GRÜN", (0.25, 0.85, 0.3)),
           ("TÜRKIS", (0.15, 0.82, 0.9)), ("BLAU", (0.25, 0.42, 1.0)), ("VIOLETT", (0.7, 0.32, 0.95)), ("ROSA", (1.0, 0.4, 0.75))]
 WHISPERS = [
@@ -146,6 +162,61 @@ class Splat:
         self.side = side
 
 
+class Resident:
+    """Ein Crew-Mitglied wohnt im Dorf: jubelt, erstarrt, zuckt und vergraut mit der Welt (Farbe macht der Shader)."""
+
+    def __init__(self, rng: random.Random, member, spot: tuple[float, float], size: float):
+        self.member = member
+        self.x0, self.y = spot
+        self.dx = 0.0                                      # weicht dem Dieb aus
+        self.size = size * rng.uniform(0.94, 1.06)
+        self.mirror = self.x0 > 0.5 if abs(self.x0 - 0.5) > 0.05 else rng.random() < 0.5   # schaut zur Dorfmitte
+        self.cell_col = crewlib.B_WAVE
+        self.jump_t0 = -10.0
+        self.jump_h = 0.0
+        self.twitch_t0 = -10.0
+        self.lean = 0.0
+        self.grey = False                                  # schon als "jetzt grau" gemeldet
+
+
+class Poster:
+    """Vermisstenzettel: klatscht an die Wand, flattert, fliegt mit der Rückkehr der Farbe davon."""
+
+    def __init__(self, rng: random.Random, now: float, member, spot: tuple[float, float]):
+        self.member = member
+        self.x, self.y = spot
+        self.t0 = now
+        self.exit_t0 = -1.0
+        self.tilt = rng.uniform(0.04, 0.1) * rng.choice((-1.0, 1.0))
+        self.seed = rng.uniform(1.0, 60.0)
+        self.side = -1.0 if self.x < 0.5 else 1.0
+
+    def state(self, now: float) -> tuple[float, float, float, float]:
+        """x, y, Sichtbarkeit, Neigung."""
+        k_in = min(1.0, (now - self.t0) / POSTER_IN)
+        x, y, vis, tilt = self.x, self.y + 0.06 * (1.0 - k_in) ** 2, k_in, self.tilt * (2.0 - k_in)
+        if self.exit_t0 >= 0:
+            k = min(1.0, (now - self.exit_t0) / POSTER_OUT)
+            x += self.side * 0.3 * k * k
+            y += 0.28 * k - 0.1 * k * k
+            tilt += self.side * 2.6 * k
+            vis *= 1.0 - k * k
+        return x, y, vis, tilt
+
+    def gone(self, now: float) -> bool:
+        return self.exit_t0 >= 0 and now - self.exit_t0 > POSTER_OUT
+
+
+def _spots(value, default) -> tuple:
+    try:
+        out = tuple((float(v[0]), float(v[1])) for v in value)
+        if out:
+            return out
+    except (TypeError, ValueError, IndexError):
+        pass
+    return default
+
+
 class Controller:
     def __init__(self, scene_cfg: dict, demo: bool = False):
         self.rng = random.Random()
@@ -163,6 +234,23 @@ class Controller:
         self.funnel_up = _pair(scene_cfg.get("funnel_up"), (0.45, 0.93))        # Trichter in Zelle 3 (x -1..1, y 0..1 der Zelle)
         self.funnel_front = _pair(scene_cfg.get("funnel_front"), (0.0, 0.55))   # Trichter in Zelle 4
         self.hero_y = float(scene_cfg.get("hero_y", 0.2))                       # Fußlinie des Einhorns
+        # die Crew: Dorfbewohner und Vermisstenzettel (nur wenn die Bögen da sind)
+        self.crew = crewlib.load()
+        self.res_spots = _spots(scene_cfg.get("crew_spots"), RES_SPOTS)[:N_RES]
+        self.res_size = float(scene_cfg.get("crew_size", 0.34))                 # Höhe eines Bewohners in Bildhöhen
+        self.post_spots = _spots(scene_cfg.get("poster_spots"), POST_SPOTS)[:N_POST]
+        self.post_size = float(scene_cfg.get("poster_size", 0.3))               # Höhe eines Zettels in Bildhöhen
+        self.residents: list[Resident] = []
+        self.posters: list[Poster | None] = [None] * len(self.post_spots)
+        self.poster_next = 0.0
+        self.poster_n = 0
+        self.poster_recent: list[int] = []
+        self.crew_msg = ""
+        self.crew_msg_col = (255, 255, 255)
+        self.crew_msg_t0 = -10.0
+        self.crew_msg_fade = False                                              # Schrift vergraut mit ("IST JETZT GRAU")
+        self.crew_help_at: float | None = None
+        self.crew_msg_at: tuple | None = None                                   # (Zeit, Text, Farbe) folgt der Farbmeldung
         self.speed = 3.5 if demo else 1.0                                       # Demo läuft schneller durch die Wellen
         self.seed = self.rng.uniform(1.0, 100.0)
         now = time.monotonic()
@@ -247,6 +335,7 @@ class Controller:
         self.test_keys = [k.strip() for k in os.environ.get("KITT_GREYLAND_TEST", "").split(",") if k.strip()]
         self.test_at = now + 1.5
         start = os.environ.get("KITT_GREYLAND_PHASE", "")
+        self._cast_residents()
         self._set_phase(PH_THIEF, now, first=True)
         if start.isdigit() and 0 < int(start) <= 3:                             # Startphase zum Testen: Vorzustand herstellen
             ph = int(start)
@@ -258,9 +347,82 @@ class Controller:
             if ph == PH_SILENCE:
                 self.grey, self.tar = 1.0, 1.0
             self._set_phase(ph, now, first=True)
-        log.info("Grauland: Szene %s, totes Bild %s, Dieb %s, Gestalten %s, Einhorn %s, Konfetti %s",
+        log.info("Grauland: Szene %s, totes Bild %s, Dieb %s, Gestalten %s, Einhorn %s, Konfetti %s, Crew %s",
                  *("ok" if a is not None else "fehlt" for a in (self.scene, self.dead_tex, self.thief_tex, self.cre_tex,
-                                                                 self.hero_tex, self.bits_tex)))
+                                                                 self.hero_tex, self.bits_tex)),
+                 ", ".join(r.member.name for r in self.residents) or ("nur Zettel" if self.crew else "keine"))
+
+    # -- die Crew ----------------------------------------------------------
+    def _cast_residents(self) -> None:
+        """Neue Besetzung des Dorfs (je Welle): bis zu drei Mitglieder mit Körperbild auf die Plätze verteilen."""
+        pool = list(self.crew.with_body) if self.crew else []
+        self.rng.shuffle(pool)
+        spots = list(self.res_spots)
+        if len(pool) < len(spots):                                              # wenige Leute: Plätze außen zuerst
+            spots = [spots[i] for i in (0, len(spots) - 1, len(spots) // 2)[:len(pool)] if i < len(spots)]
+        self.residents = [Resident(self.rng, m, spot, self.res_size) for m, spot in zip(pool, spots)]
+
+    def _crew_say(self, now: float, text: str, color, fade: bool = False) -> None:
+        self.crew_msg, self.crew_msg_col, self.crew_msg_t0, self.crew_msg_fade = text, color, now, fade
+        log.info(text)
+
+    def _residents_tick(self, now: float, dt: float, on_beat: bool, live: float) -> None:
+        returning = now - self.return_t0 < 3.5
+        party = returning or self.restore > 0.5 or self.kontra > 0.3            # die Farbe ist (kurz) zurück: Jubel
+        calm = self.phase == PH_THIEF and self.th_vis < 0.3 and now - self.th_flee_t0 > THIEF_FLEE
+        stiff = self.phase >= PH_GREY and not party
+        for i, r in enumerate(self.residents):
+            if party:
+                r.cell_col = crewlib.B_CHEER
+                if now - r.jump_t0 > RES_JUMP * (1.0 + 0.3 * i):
+                    r.jump_t0, r.jump_h = now, 0.05 if returning else 0.03
+            elif calm and live:
+                if on_beat:
+                    r.cell_col = crewlib.B_CHEER if (self.beat_n + i) % 2 == 0 else crewlib.B_WAVE
+                    if r.cell_col == crewlib.B_CHEER:
+                        r.jump_t0, r.jump_h = now, 0.028 + 0.03 * min(1.0, self.energy * 1.5)
+            else:
+                r.cell_col = crewlib.B_WAVE                                    # der Dieb ist da: starr
+            r.lean += ((1.0 if stiff else 0.0) - r.lean) * min(1.0, dt / (1.5 if stiff else 0.3))
+            gap = (r.x0 + r.dx) - self.th_x                                    # dem Dieb aus dem Weg gehen
+            want = 0.0
+            if self.th_vis > 0.2 and abs(r.x0 - self.th_x) < RES_DODGE:
+                want = math.copysign(RES_DODGE - abs(r.x0 - self.th_x), gap if abs(gap) > 1.0e-3 else (0.5 - self.th_x) or 1.0)
+            r.dx += (want - r.dx) * min(1.0, dt / 0.5)
+
+    def _posters_tick(self, now: float, grey_c: float) -> None:
+        for i, po in enumerate(self.posters):
+            if po is not None and po.gone(now):
+                self.posters[i] = None
+        hang = self.phase in (PH_GREY, PH_SILENCE) and self.return_reset_at is None and now - self.return_t0 > RETURN_SECONDS
+        if not hang:
+            for po in self.posters:
+                if po is not None and po.exit_t0 < 0:
+                    po.exit_t0 = now + self.rng.uniform(0.0, 0.25)             # die Farbe kommt zurück: die Zettel fliegen weg
+            self.poster_next = 0.0
+            return
+        if not self.crew or not self.posters or self.phase != PH_GREY or grey_c < 0.55:
+            return
+        if self.poster_next == 0.0:
+            self.poster_next = now + 1.5 / self.speed
+        if now < self.poster_next:
+            return
+        slot = self.poster_n % len(self.posters)
+        old = self.posters[slot]
+        if old is not None:                                                    # der alte Zettel weht erst weg
+            if old.exit_t0 < 0:
+                old.exit_t0 = now
+            self.poster_next = now + POSTER_OUT * 0.8
+            return
+        shown = [p.member.row for p in self.posters if p is not None]
+        spare = len(self.crew) - len(self.posters) - 1                         # so viele zuletzt gezeigte auslassen
+        member = self.crew.pick(self.rng, avoid=shown + (self.poster_recent[-spare:] if spare > 0 else []))
+        self.posters[slot] = Poster(self.rng, now, member, self.post_spots[slot])
+        self.poster_recent = (self.poster_recent + [member.row])[-8:]
+        self.poster_n += 1
+        first_round = self.poster_n < len(self.posters)
+        self.poster_next = now + (2.5 if first_round else POSTER_EVERY) / self.speed
+        log.info("Vermisst: die Farbe von %s", member.name)
 
     # -- Aktionen ----------------------------------------------------------
     def bucket(self, side: str, auto: bool = False) -> None:
@@ -296,6 +458,8 @@ class Controller:
         if now - self.hero_t0 < HERO_RUN + 4.0:
             return
         self.hero_t0 = now
+        if self.residents or self.crew:
+            self.crew_help_at = now + HERO_RUN * 0.75
         self._scare(now + 0.8)
         self._led_event("greyland_help", now + 5.0)
         log.info("Das Einhorn kommt zu Hilfe%s", " (von selbst)" if auto else "")
@@ -354,6 +518,14 @@ class Controller:
         if ph == PH_THIEF and not first:
             self.wave += 1
             self.seed = self.rng.uniform(1.0, 100.0)
+            keep = {r.member.row: r for r in self.residents}                   # neue Welle: einer geht, ein anderer zieht ein
+            if self.crew and len(self.crew.with_body) > len(self.residents) and self.residents:
+                out = self.rng.choice(self.residents)
+                fresh = self.crew.pick(self.rng, avoid=list(keep), body=True)
+                if fresh is not None and fresh.row not in keep:
+                    self.residents[self.residents.index(out)] = Resident(self.rng, fresh, (out.x0, out.y), self.res_size)
+            for r in self.residents:
+                r.grey = False
         if ph == PH_GREY:
             self.next_spawn = now + 4.0 / self.speed
         self.next_whisper = now + self.rng.uniform(4.0, 8.0) / self.speed
@@ -458,14 +630,20 @@ class Controller:
     def images(self) -> dict:
         tex = lambda a: (a if a is not None else self.blank, 1)
         return {"uSceneTex": tex(self.scene), "uDeadTex": tex(self.dead_tex), "uThiefTex": tex(self.thief_tex),
-                "uCreTex": tex(self.cre_tex), "uHeroTex": tex(self.hero_tex), "uBitsTex": tex(self.bits_tex)}
+                "uCreTex": tex(self.cre_tex), "uHeroTex": tex(self.hero_tex), "uBitsTex": tex(self.bits_tex),
+                "uCrewBodyTex": tex(self.crew.body), "uCrewHeadTex": tex(self.crew.heads)}
 
     def uniform_names(self):
         names = ["uSceneTex", "uDeadTex", "uThiefTex", "uCreTex", "uHeroTex", "uBitsTex", "uSceneSize", "uDeadSize",
                  "uThiefSize", "uCreSize", "uHeroSize", "uBitsSize", "uDeadOK", "uSeed", "uPhase", "uPhaseK", "uDead0", "uDead1",
                  "uGrey", "uTar", "uSilence", "uGloom", "uSuck", "uFunnel", "uThief", "uThiefP", "uCannonT", "uRestore",
                  "uBlanket", "uLamp", "uHero", "uBomb", "uReturn", "uHeart", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive",
-                 "uBeatPulse", "uFlash", "uCut", "uVivid", "uKontra", "uStripe"]
+                 "uBeatPulse", "uFlash", "uCut", "uVivid", "uKontra", "uStripe", "uCrewBodyTex", "uCrewHeadTex",
+                 "uCrewBodySize", "uCrewHeadSize", "uCrewRows", "uResBox"]
+        for i in range(N_RES):
+            names += [f"uRes{i}", f"uResP{i}"]
+        for i in range(N_POST):
+            names += [f"uPost{i}", f"uPostP{i}"]
         for i in range(N_CRE):
             names += [f"uCre{i}", f"uCreP{i}"]
         for i in range(N_SPLAT):
@@ -571,6 +749,13 @@ class Controller:
                 self.gone_idx = i
                 self.gone_t0 = now
                 log.info(self.gone_label)
+                for r in self.residents:                                       # die Bewohner zucken zusammen
+                    r.twitch_t0 = now + self.rng.uniform(0.0, 0.2)
+                fresh = [r for r in self.residents if not r.grey]
+                if fresh and self.phase == PH_DRAIN and i in (2, 4, 6):        # der Dieb klaut gezielt
+                    r = self.rng.choice(fresh)
+                    r.grey = True
+                    self.crew_msg_at = (now + 1.3 / self.speed, f"{r.member.name} IST JETZT GRAU", r.member.color)
         if self.phase >= PH_GREY:
             self.grey = min(1.0, self.grey + dt * self.speed / GREY_SECONDS)
             self.tar = min(1.0, self.tar + dt * self.speed / TAR_SECONDS)
@@ -617,6 +802,22 @@ class Controller:
             self.next_spawn = now + self.rng.uniform(3.0, 6.0) / self.speed
         # ---- der Dieb und sein Trichter
         self._thief_tick(now, dt)
+        # ---- die Crew: Dorfbewohner, Vermisstenzettel, Einblendungen
+        self._residents_tick(now, dt, on_beat, live)
+        self._posters_tick(now, grey_c)
+        if self.crew_msg_at is not None and now >= self.crew_msg_at[0]:
+            self._crew_say(now, self.crew_msg_at[1], self.crew_msg_at[2], fade=True)
+            self.crew_msg_at = None
+        if self.crew_help_at is not None and now >= self.crew_help_at:
+            self.crew_help_at = None
+            greyed = [r for r in self.residents if r.grey]
+            who = self.rng.choice(greyed).member if greyed else (self.rng.choice(self.residents).member if self.residents
+                                                                 else (self.crew.pick(self.rng) if self.crew else None))
+            if who is not None and (self.phase != PH_THIEF or greyed):
+                for r in self.residents:
+                    if r.member is who:
+                        r.grey = False
+                self._crew_say(now, f"{who.name} HAT SEINE FARBE WIEDER", who.color)
         th_h = self.thief_size * self.th_scale
         aspect = 16.0 / 9.0
         mirror = self._thief_mirror()
@@ -705,6 +906,34 @@ class Controller:
             else:
                 out[f"uCre{i}"] = (0.0, 0.0, 0.0, -1.0)
                 out[f"uCreP{i}"] = (0.0, 0.0, 0.0, 0.0)
+        out["uCrewBodySize"], out["uCrewHeadSize"] = size(self.crew.body), size(self.crew.heads)
+        out["uCrewRows"] = float(self.crew.rows) if self.crew else 0.0
+        box = [9.0, 9.0, -9.0, -9.0]
+        for i in range(N_RES):
+            if i < len(self.residents):
+                r = self.residents[i]
+                jk = (now - r.jump_t0) / RES_JUMP
+                jump = r.jump_h * math.sin(math.pi * jk) if 0.0 <= jk < 1.0 else 0.0
+                tk = now - r.twitch_t0
+                x = r.x0 + r.dx + (0.006 * math.sin(tk * 70.0) * (1.0 - tk / 0.5) if 0.0 <= tk < 0.5 else 0.0)
+                hgt = r.size * (1.0 - 0.07 * r.lean)
+                out[f"uRes{i}"] = (x, r.y, hgt, float(r.member.body(r.cell_col)))
+                out[f"uResP{i}"] = (1.0, jump, r.lean, 1.0 if r.mirror else 0.0)
+                hw = hgt / 3.0 / aspect + 0.01
+                box = [min(box[0], x - hw), min(box[1], r.y - 0.01), max(box[2], x + hw), max(box[3], r.y + hgt + jump + 0.01)]
+            else:
+                out[f"uRes{i}"] = (0.0, 0.0, 0.0, -1.0)
+                out[f"uResP{i}"] = (0.0, 0.0, 0.0, 0.0)
+        out["uResBox"] = tuple(box)
+        for i in range(N_POST):
+            po = self.posters[i] if i < len(self.posters) else None
+            if po is not None:
+                px, py, vis, tilt = po.state(now)
+                out[f"uPost{i}"] = (px, py, self.post_size, float(po.member.head(crewlib.H_SHOCK)))
+                out[f"uPostP{i}"] = (vis, tilt, po.seed, 0.0)
+            else:
+                out[f"uPost{i}"] = (0.0, 0.0, 0.0, -1.0)
+                out[f"uPostP{i}"] = (0.0, 0.0, 0.0, 0.0)
         for i in range(N_SPLAT):
             if i < len(self.splats):
                 s = self.splats[i]
@@ -762,6 +991,24 @@ class Controller:
         if self.phase == PH_GREY and pt < 4.5 and now - self.return_t0 > RETURN_SECONDS:
             a = min(1.0, pt / 1.5) * min(1.0, (4.5 - pt) / 1.5)
             out.append(("G R A U L A N D", 0.06, 0.5, 0.64, (245, 245, 250), 0.9 * a))
+        for po in self.posters:                                                # Schrift auf den Vermisstenzetteln
+            if po is None:
+                continue
+            px, py, vis, _tilt = po.state(now)
+            if po.exit_t0 >= 0 or vis < 0.5:
+                continue
+            a = (vis - 0.5) * 2.0 * (1.0 - 0.75 * self.silence)
+            hh = self.post_size * 0.5
+            ink = (150, 30, 40) if self.kontra > 0.3 else (38, 38, 44)
+            out.append(("VERMISST", 0.02, px, py + 0.845 * hh, ink, 0.95 * a))
+            out.append(("DIE FARBE VON", 0.0115, px, py - 0.6 * hh, (60, 60, 66), 0.9 * a))
+            out.append((po.member.name, 0.017 if len(po.member.name) <= 10 else 0.013, px, py - 0.8 * hh, ink, 0.95 * a))
+        if now - self.crew_msg_t0 < CREW_MSG_SECONDS:
+            kk = (now - self.crew_msg_t0) / CREW_MSG_SECONDS
+            c0 = self.crew_msg_col
+            cc = tuple(int(c0[j] + (170 - c0[j]) * min(1.0, kk * 1.8)) for j in range(3)) if self.crew_msg_fade else c0
+            a = min(1.0, kk * 8.0) * min(1.0, (1.0 - kk) * 3.0)
+            out.append((self.crew_msg, 0.03, 0.5, 0.432, cc, 0.9 * a))
         if self.phase == PH_SILENCE:
             out.append(("S T I L L E", 0.045, 0.5, 0.82, (130, 130, 138), 0.35 + 0.15 * math.sin(t * 1.3)))
         if self.whisper and now - self.whisper_t0 < 3.4:

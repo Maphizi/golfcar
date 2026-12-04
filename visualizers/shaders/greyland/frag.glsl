@@ -12,6 +12,11 @@
 // Kontrast: uVivid = Regenbogenland (übersatt, Regenbogenlicht rückt je Beat uStripe, Sonnenstrahlen, Glitzer), Grauland =
 // dunkel, weiß und trüb (Schwarz-Weiß-Kurve, ausgebleichte Lichter, Nebelbänke). uKontra = Gegenschlag im Takt: > 0 ein
 // Schlag Farbe mitten im Grau, < 0 ein Schlag Grauland mitten im Bunten.
+// Crew (visualizers/engine/crew.py, nur wenn uCrewRows > 0): Dorfbewohner uRes0..2 (x, Fuß y, Höhe, Zelle) / uResP0..2
+// (Sichtbarkeit, Sprung, gebeugt, gespiegelt) aus uCrewBodyTex 4 x uCrewRows à 256x384 werden VOR der Farbbehandlung ins
+// Szenenbild gesetzt (Hüllrechteck uResBox) und vergrauen mit der Welt; Vermisstenzettel uPost0..1 (x, y, Höhe, Kopfzelle
+// "erschrocken") / uPostP0..1 (Sichtbarkeit, Neigung, Seed, -) mit dem Kopf aus uCrewHeadTex 4 x uCrewRows à 256 in Grau,
+// beim Farb-Gegenschlag kurz bunt und lachend (Zelle - 1).
 // Je Pixel höchstens drei Zugriffe auf die großen Platten (Szene bilinear, Schlieren-Abtastung einfach, totes Bild bilinear).
 in vec2 vUv;
 out vec4 fragColor;
@@ -27,6 +32,10 @@ uniform vec4 uDead0, uDead1, uFunnel, uThief, uThiefP, uHero, uBomb, uReturn;
 uniform vec3 uLamp, uHeart;
 uniform vec4 uCre0, uCre1, uCre2, uCre3, uCreP0, uCreP1, uCreP2, uCreP3;
 uniform vec4 uSplat0, uSplat1, uSplat2, uSplat3, uSplatC0, uSplatC1, uSplatC2, uSplatC3;
+uniform sampler2D uCrewBodyTex, uCrewHeadTex;
+uniform vec2 uCrewBodySize, uCrewHeadSize;
+uniform float uCrewRows;
+uniform vec4 uRes0, uRes1, uRes2, uResP0, uResP1, uResP2, uResBox, uPost0, uPost1, uPostP0, uPostP1;
 const float PI = 3.14159265;
 
 float sq(float x) { return x * x; }
@@ -223,6 +232,30 @@ void main() {
     float kn = smoothstep(0.0, 0.3, max(-uKontra, 0.0));                      // Gegenschlag: Grauland zuckt durchs Bunte
     R = clamp(max(R, kp), 0.0, 1.0);
 
+    // ================= Die Crew wohnt im Dorf: Teil des Bilds, vergraut mit der Welt =================
+    float resA = 0.0;
+    if (uCrewRows > 0.5 && uv.x > uResBox.x && uv.x < uResBox.z && uv.y > uResBox.y && uv.y < uResBox.w) {
+        for (int i = 0; i < 3; i++) {
+            vec4 r = i == 0 ? uRes0 : (i == 1 ? uRes1 : uRes2);
+            if (r.w < 0.0 || r.z <= 0.0) continue;
+            vec4 p = i == 0 ? uResP0 : (i == 1 ? uResP1 : uResP2);
+            float h = r.z * 0.5;
+            vec2 dd = (uv - vec2(r.x, r.y + p.y + h)) * vec2(aspect, 1.0) / vec2(h * 2.0 / 3.0, h);
+            if (abs(dd.x) >= 1.0 || abs(dd.y) >= 1.0) continue;
+            float up = dd.y * 0.5 + 0.5;                                      // 0 Fuß .. 1 Kopf
+            dd.x += (p.w > 0.5 ? -1.0 : 1.0) * 0.16 * p.z * up * up;          // gebeugt: der Oberkörper sinkt nach vorn
+            dd.y = (dd.y + 1.0) * (1.0 + 0.05 * p.z) - 1.0;
+            if (abs(dd.x) >= 1.0 || abs(dd.y) >= 1.0) continue;
+            if (p.w > 0.5) dd.x = -dd.x;
+            vec4 s = cell(uCrewBodyTex, uCrewBodySize, r.w, 4.0, uCrewRows, vec2(256.0, 384.0), dd);
+            vec3 rc = mix(s.rgb, vec3(0.02, 0.02, 0.03), 0.92 * uSilence * (1.0 - R));   // Stille: nur die Silhouette
+            rc = mix(rc, a, 0.16 * smoothstep(-0.55, -1.0, dd.y));            // Füße stehen im Dorf
+            float al = s.a * p.x;
+            a = mix(a, rc, al);
+            resA = max(resA, al);
+        }
+    }
+
     // ================= Farbe stirbt nach Farbton =================
     vec3 hsv = rgb2hsv(a);
     float d = deadAt(hsv.x);
@@ -304,6 +337,7 @@ void main() {
         g *= 1.0 - R;
         if (g > 0.003) {
             vec3 dc = uDeadOK > 0.5 ? sceneD(uv) : vec3(luma(a)) * vec3(0.78, 0.8, 0.84) + vec3(0.02);
+            if (resA > 0.003) dc = mix(dc, vec3(luma(a)) * vec3(0.78, 0.8, 0.84) + vec3(0.02), resA);   // die Crew steht auch im toten Bild
             col = mix(col, dc, g);
         }
         col = mix(col, vec3(0.78, 0.78, 0.8), rimG * 0.45 * (1.0 - R));       // Aschesaum an der Grenze
@@ -354,6 +388,45 @@ void main() {
             vec3 sc = s.rgb * (0.9 - 0.45 * uSilence);
             col = mix(col, sc, s.a * vis);
             col += vec3(0.5, 0.5, 0.55) * s.a * (1.0 - vis) * (1.0 - uThiefP.x) * 0.25;
+        }
+    }
+
+    // ================= Vermisstenzettel: "VERMISST: DIE FARBE VON ..." =================
+    if (uCrewRows > 0.5) {
+        for (int i = 0; i < 2; i++) {
+            vec4 po = i == 0 ? uPost0 : uPost1;
+            vec4 pp = i == 0 ? uPostP0 : uPostP1;
+            if (po.z <= 0.0 || pp.x <= 0.01) continue;
+            float h = po.z * 0.5;
+            vec2 d0 = (uv - po.xy) * vec2(aspect, 1.0);
+            if (abs(d0.x) > po.z * 0.72 || abs(d0.y) > po.z * 0.72) continue; // Hüllrechteck
+            vec2 dd = rot(pp.y + 0.04 * sin(t * 1.3 + pp.z)) * d0 / vec2(h * 0.72, h);
+            float fl = 0.5 - dd.y * 0.5;                                      // 0 oben (angepinnt) .. 1 unten (weht)
+            float wind = 0.5 + 0.8 * uMidS + 0.5 * uBeatPulse;
+            dd.x += 0.09 * fl * fl * sin(t * 2.6 + pp.z + dd.y * 3.0) * wind;
+            dd.y += 0.035 * fl * sin(t * 3.1 + dd.x * 4.0 + pp.z) * wind;
+            // Schatten auf der Wand
+            vec2 ds = dd + vec2(-0.08, 0.06);
+            col *= 1.0 - 0.3 * pp.x * step(abs(ds.x), 1.0) * step(abs(ds.y), 1.0);
+            if (abs(dd.x) >= 1.0 || abs(dd.y) >= 1.0) continue;
+            float fold = dd.x * 0.72 - dd.y - 1.36;                           // Ecke unten rechts ist umgeknickt
+            if (fold > 0.0) continue;
+            float wave = sin(t * 2.6 + pp.z + dd.y * 3.0) * fl;
+            vec3 paper = vec3(0.93, 0.91, 0.85) * (0.9 + 0.07 * noise(dd * 7.0 + pp.z) + 0.07 * wave);
+            paper *= 1.0 - 0.25 * smoothstep(-0.2, 0.0, fold);                // Knick wirft Schatten, Rückseite dunkler
+            vec2 hd = (vec2(dd.x * 0.72, dd.y - 0.1)) / 0.56;                 // Foto: quadratisch, etwas über der Mitte
+            if (abs(hd.x) < 1.0 && abs(hd.y) < 1.0) {
+                float colK = max(kp, R);                                      // Farbe zurück: das Foto ist bunt und lacht
+                vec3 back = mix(vec3(0.62, 0.62, 0.65), band7(fract(hd.y * 0.5 + 0.5)) * 0.9, colK);
+                paper = back * (0.9 + 0.1 * noise(hd * 30.0 + pp.z));
+                vec4 s = cell(uCrewHeadTex, uCrewHeadSize, po.w - step(0.5, kp), 4.0, uCrewRows, vec2(256.0), hd * 1.04);
+                vec3 ph = mix(vec3(luma(s.rgb)) * vec3(0.95, 0.96, 1.0), s.rgb, colK);
+                paper = mix(paper, ph, s.a);
+                paper *= 0.92 + 0.08 * hash12(floor(hd * 90.0) + floor(t * 12.0));   // Kopierrauschen
+            }
+            float pin = smoothstep(0.075, 0.05, length(vec2(dd.x * 0.72, dd.y - 0.93)));
+            paper = mix(paper, mix(vec3(0.25, 0.25, 0.28), vec3(0.95, 0.2, 0.25), max(kp, R)), pin);
+            col = mix(col, paper, pp.x);
         }
     }
 

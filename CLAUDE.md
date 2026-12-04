@@ -653,6 +653,15 @@ bilinear, Schliere einfach, totes Bild bilinear), Sprites nur im Hüllrechteck, 
 `greyland_grey`, `greyland_blackout` (Stille), `greyland_drop`, `greyland_help`, `greyland_splash`; `led_state()`: `flow`, `sat`,
 `grey` (7, Rot zuerst), `vivid`, `murk`, `level`, `sparkle`, `burst_t0`, `heart` (nur in der Stille), `phase`. `[scenes.greyland]
 heart = [x, y]`, `thief_size`, `thief_y`, `funnel_up`, `funnel_front` (Trichter in Zelle 3/4), `hero_y`.
+Crew in Grauland: bis `N_RES` 3 Dorfbewohner `Resident` (Plätze `crew_spots`, Höhe `crew_size`) als `uRes0..2` (x, Fuß y, Höhe,
+Zelle) / `uResP0..2` (Sichtbarkeit, Sprung, gebeugt, gespiegelt), Hüllrechteck `uResBox`, aus `uCrewBodyTex` 4 x `uCrewRows` à
+256x384; der Shader setzt sie VOR der Farbbehandlung ins Szenenbild (vergrauen mit der Welt, Maske R gibt Farbe zurück).
+`_residents_tick`: Regenbogenland = Jubel/Winken im Beat mit Hüpfer (`RES_JUMP`), Dieb da = starr, sterbende Farbe = Zucken,
+Grauland = gebeugt, Stille = Silhouette, Rückkehr/Kanone/Gegenschlag = Jubel; weichen dem Dieb aus (`RES_DODGE`), je Welle wechselt
+einer. Vermisstenzettel `Poster` (`N_POST` 2, `poster_spots`, `poster_size`): `uPost0..1` (x, y, Höhe, Kopfzelle erschrocken) /
+`uPostP0..1` (Sichtbarkeit, Neigung, Seed) aus `uCrewHeadTex`, Foto grau, bei `uKontra` > 0 oder Maske R bunt und lachend (Zelle - 1);
+alle `POSTER_EVERY` 8 s ein anderes Mitglied, Rückkehr der Farbe = Zettel fliegen weg (`POSTER_OUT`); Overlay "VERMISST / DIE FARBE
+VON / <NAME>". Einblendungen `_crew_say`: "<NAME> IST JETZT GRAU" (Farbe um Farbe), nach dem Einhorn "<NAME> HAT SEINE FARBE WIEDER".
 `KITT_GREYLAND_PHASE=0..3` = Startphase, `KITT_GREYLAND_TEST=left,right,up,down,enter,space,drop` löst nach 1,5 s Tasten aus,
 `--uniform uKontra=1` / `-1` hält den Gegenschlag fest; Demo = 3,5x schneller und alle 4 s eine Taste.
 Test: `python -m visualizers.engine greyland --test-signal --demo`.
