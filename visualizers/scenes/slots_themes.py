@@ -2,8 +2,8 @@
 256x170, scripts/slots_assets.sh) plus Farben, Walzenzahl und Sprüche. Das letzte Symbol ist jeweils das Jackpot-Symbol.
 
 Je Thema drei Automaten (Knüppel links/rechts wechselt): THEMES = Space (Taste 5), FOREST = Natur (Pilzautomat),
-CYBER = Cyberpunk (Pachinko), FUTURE = Zurück in die Zukunft (Almanach). Die Walzenzahl steht je Automat im Dict
-("reels", 3..5, Standard 3) und ist je Thema gleich: Space 3, Zukunft 3, Natur 4, Cyberpunk 5.
+CYBER = Cyberpunk (Pachinko), FUTURE = Zurück in die Zukunft (Almanach), CANDY = Regenbogenland (Lollipop-Casino). Die Walzenzahl steht je Automat im Dict
+("reels", 3..5, Standard 3) und ist je Thema gleich: Space 3, Zukunft 3, Regenbogenland 3, Natur 4, Cyberpunk 5.
 "keyed": Schwarz im Bogen ist frei (Symbol liegt auf dem Walzenband), sonst ist die ganze Kachel ein gedrucktes Etikett.
 Fehlt ein Bogen (die neuen Bögen vom Bot liegen noch nicht vor), läuft der Automat mit dem ersten Bogen seines Themas.
 """
@@ -193,5 +193,52 @@ FUTURE = [
         "big": ["Drei gleiche. Der Fusionsreaktor zündet.", "Gewinn. Das Hoverboard dreht eine Runde."],
         "jackpot": ["GROSSER GOTT! 22:04 dreifach. Der Blitz kommt pünktlich.", "Jackpot. Die Zeitmaschine landet im Cafe."],
         "big_text": "1 , 2 1   G I G A W A T T", "jackpot_text": "G R O S S E R   G O T T !",
+    },
+]
+
+# Thema REGENBOGENLAND (visualizers/scenes/candyslots.py): drei Walzen, Schwarz im Bogen ist frei, Jackpot = Regenbogen.
+CANDY = [
+    {
+        "name": "SÜSSWARENLAND", "sheet": "candy_sweets.png", "reels": 3, "keyed": True,
+        "title": "SÜSSWARENLAND", "subtitle": "ALLES IST AUS ZUCKER. AUCH DIE QUOTE.",
+        "colors": ((1.00, 0.35, 0.65), (0.35, 0.85, 1.00)),
+        "symbols": ["GUMMIBÄR", "DONUT", "LOLLI", "CUPCAKE", "ZUCKERSTANGE", "SCHOKOLADE", "EISWAFFEL", "JELLY BEANS", "REGENBOGEN"],
+        "lose": ["Verloren. Das Gummibärchen schaut betroffen.", "Nichts. Der Donut hat ein Loch, dein Konto jetzt auch.",
+                 "Verlust. Die Zuckerstange zuckt mit den Schultern.", "Kein Gewinn. Der Cupcake tröstet dich. Er ist dabei sehr süß.",
+                 "Nichts. Die Schokolade ist geschmolzen. Vor Mitleid."],
+        "near": ["Fast. Der Lolli hat sich noch gedreht.", "Zwei Treffer. Das dritte Gummibärchen wurde gegessen.",
+                 "Knapp. Die Eiswaffel ist umgekippt."],
+        "small": ["Kleiner Gewinn. Eine Handvoll Jelly Beans.", "Gewonnen. Das Gummibärchen macht einen Salto."],
+        "big": ["Drei gleiche. Bonbonregen!", "Gewinn. Die Luftballons steigen, der Zahnarzt freut sich."],
+        "jackpot": ["REGENBOGEN dreifach. Das Einhorn galoppiert. Nur für dich.", "Jackpot! Alle Bonbons. Wirklich alle."],
+        "big_text": "B O N B O N R E G E N", "jackpot_text": "D A S   E I N H O R N   K O M M T",
+    },
+    {
+        "name": "EINHORNSTALL", "sheet": "candy_stable.png", "reels": 3, "keyed": True,
+        "title": "EINHORNSTALL", "subtitle": "HIER WIRD MIT GLITZER BEZAHLT.",
+        "colors": ((0.75, 0.55, 1.00), (1.00, 0.80, 0.30)),
+        "symbols": ["EINHORN", "HUFEISEN", "SATTEL", "HORN", "GLITZEREIMER", "KAROTTE", "SCHWEIF", "POKAL", "REGENBOGEN"],
+        "lose": ["Verloren. Das Einhorn schnaubt. Höflich.", "Nichts. Das Hufeisen hing falsch herum.",
+                 "Verlust. Der Glitzereimer ist umgefallen. Auf dein Guthaben.", "Kein Gewinn. Die Karotte war der Einsatz. Sie ist weg."],
+        "near": ["Fast. Der Schweif hat schon gewedelt.", "Zwei Treffer. Das dritte Einhorn ist beim Friseur.",
+                 "Knapp. Der Pokal stand schon bereit."],
+        "small": ["Kleiner Gewinn. Ein Löffel Glitzer.", "Gewonnen. Das Einhorn nickt anerkennend."],
+        "big": ["Drei gleiche. Der Stall wiehert.", "Gewinn. Frisch gestriegelt und ausgezahlt."],
+        "jackpot": ["REGENBOGEN dreifach. Das Einhorn dreht eine Ehrenrunde.", "Jackpot! Der Pokal gehört dir. Das Einhorn behält den Sattel."],
+        "big_text": "D E R   S T A L L   W I E H E R T", "jackpot_text": "D A S   E I N H O R N   K O M M T",
+    },
+    {
+        "name": "WOLKENBÄCKEREI", "sheet": "candy_bakery.png", "reels": 3, "keyed": True,
+        "title": "WOLKENBÄCKEREI", "subtitle": "FRISCH GEBACKEN. FRISCH VERLOREN.",
+        "colors": ((1.00, 0.75, 0.40), (0.60, 0.80, 1.00)),
+        "symbols": ["WOLKENBROT", "CROISSANT", "TORTE", "BREZEL", "PFANNKUCHEN", "MACARONS", "NUDELHOLZ", "KOCHMÜTZE", "REGENBOGEN"],
+        "lose": ["Verloren. Das Wolkenbrot ist davongeschwebt.", "Nichts. Die Torte war nur Deko.",
+                 "Verlust. Das Nudelholz rollt über dein Guthaben.", "Kein Gewinn. Der Bäcker zuckt mit der Mütze."],
+        "near": ["Fast. Die Brezel hatte schon den Knoten.", "Zwei Treffer. Der dritte Pfannkuchen klebt an der Decke.",
+                 "Knapp. Das Croissant ist noch im Ofen."],
+        "small": ["Kleiner Gewinn. Ein Macaron.", "Gewonnen. Der Bäcker wirft Mehl."],
+        "big": ["Drei gleiche. Der Ofen glüht.", "Gewinn. Sirup auf alles."],
+        "jackpot": ["REGENBOGEN dreifach. Die Bäckerei hebt ab.", "Jackpot! Torte für alle. Das Einhorn schneidet an. Mit dem Horn."],
+        "big_text": "S I R U P   A U F   A L L E S", "jackpot_text": "D A S   E I N H O R N   K O M M T",
     },
 ]

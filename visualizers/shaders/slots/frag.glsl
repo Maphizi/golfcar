@@ -6,7 +6,9 @@
 // (Unschärfe je Walze), beim Stehenbleiben wird es wieder scharf. Symbole aus dem Atlas uSpriteTex (Zeile uTheme,
 // Streifen ab uStripRow), Zustand vom Controller (visualizers/scenes/slots.py).
 // uStyle: 0 Space (Goldregen), 1 Natur (Glühwürmchen, Blätter, Fuchs, Lichthirsch, Sporen), 2 Cyber (Chips, Hologramm-
-// Feuerwerk, Samurai, Glitch), 3 Zukunft (Dollarregen, Feuerspuren, Professor, Zeitmaschine, Blitz, Schwarzweiß).
+// Feuerwerk, Samurai, Glitch), 3 Zukunft (Dollarregen, Feuerspuren, Professor, Zeitmaschine, Blitz, Schwarzweiß),
+// 4 Bonbon (Regenbogenland: Zuckerstangen-Walzen, Konfetti, Luftballons, Bonbonregen, das Einhorn galoppiert beim
+// Jackpot mit Regenbogenspur über die Walzen, Drop = Regenbogenwelle).
 in vec2 vUv;
 out vec4 fragColor;
 uniform float iTime;
@@ -129,6 +131,13 @@ vec3 bandColor(float reel, vec2 q, float yc, float grain) {
         vec3 glass = vec3(0.03, 0.02, 0.06) + vec3(0.1, 0.0, 0.2) * noise(vec2(q.x * 20.0, yc * 40.0));
         return glass + mix(uColB, uColA, 0.3) * trace * (0.06 + 0.3 * uBeatPulse) + band * 0.15;
     }
+    if (uStyle > 3.5) {                                                       // Zuckerstange: schräge Streifen auf Zuckerguss
+        float st = smoothstep(0.08, 0.0, abs(fract(q.x * 3.0 + yc * 2.2 + reel * 0.37) - 0.5) - 0.14);
+        vec3 icing = vec3(0.30, 0.20, 0.26) + vec3(0.05) * noise(vec2(q.x * 30.0, yc * 60.0));
+        vec3 stripe = mix(uColA, uColB, 0.5 + 0.5 * sin(yc * 0.9 + reel * 2.1)) * (0.30 + 0.12 * uBeatPulse);
+        float sugar = step(0.985, hash12(floor(vec2(q.x * 160.0, yc * 300.0)))) * (0.15 + 0.5 * uHighS);
+        return mix(icing, stripe, st * 0.75) + vec3(sugar) + band * 0.12;
+    }
     float lines = smoothstep(0.02, 0.0, abs(fract(yc * 14.0) - 0.5) - 0.02);  // Samt mit Goldlinien
     vec3 velvet = vec3(0.08, 0.02, 0.03) + vec3(0.12, 0.03, 0.03) * noise(vec2(q.x * 24.0, yc * 48.0));
     return velvet + GOLD * lines * (0.05 + 0.2 * uBeatPulse) + band * 0.1;
@@ -161,11 +170,12 @@ vec3 drumPixel(float reel, vec2 q, float pos, float H, float reelW, float speed)
         float onLine = smoothstep(0.35, 0.0, abs(q.y) / max(H, 0.01));
         float glow = (idx > 7.5 ? 0.45 : 0.2) + 0.35 * uBeatPulse * onLine;
         col += s.rgb * s.a * glow * uLive;
-        if (uStyle > 2.5 && idx > 7.5) col += BOLT * s.a * 0.25 * (0.5 + 0.5 * sin(iTime * 9.0 + reel));
+        if (uStyle > 2.5 && uStyle < 3.5 && idx > 7.5) col += BOLT * s.a * 0.25 * (0.5 + 0.5 * sin(iTime * 9.0 + reel));
     }
     float sep = smoothstep(0.03, 0.0, min(ly, 1.0 - ly));
     col *= 1.0 - 0.25 * sep;
-    if (uStyle > 2.5) col = mix(col, GOLD * 0.8, sep * 0.4);
+    if (uStyle > 2.5 && uStyle < 3.5) col = mix(col, GOLD * 0.8, sep * 0.4);
+    if (uStyle > 3.5) col = mix(col, vec3(1.0, 0.55, 0.8), sep * 0.4);
     if (uStyle > 1.5 && uStyle < 2.5) col = mix(col, vec3(0.2, 0.8, 1.0), sep * 0.35);
     // Beleuchtung: Licht von schräg oben, Glanzband, Zylinderabschattung
     float diffuse = 0.30 + 0.70 * pow(max(cos(ang), 0.0), 0.7);
@@ -196,6 +206,12 @@ vec3 rain(vec3 col, vec2 p, float aspect, float resultT, float n, float style) {
             vec2 d = rot(age * 4.0 + fi) * (p - pos);
             float chip = step(max(abs(d.x) * 1.6, abs(d.y) * 2.5), 0.013);
             col = mix(col, mix(vec3(1.0, 0.85, 0.2), vec3(0.3, 0.9, 1.0), h3) * (0.8 + 0.4 * sin(iTime * 10.0 + fi)), chip * 0.95);
+        } else if (style > 3.5) {                                            // Konfetti: Schnipsel und Punkte in Regenbogenfarben
+            vec2 d = rot(age * 5.0 + fi * 1.7) * (p - pos);
+            float flap = 0.35 + 0.65 * abs(cos(age * 7.0 + fi));
+            float sn = h3 < 0.5 ? step(max(abs(d.x) / 0.016, abs(d.y) / (0.007 * flap)), 1.0) : smoothstep(0.011, 0.008, length(d));
+            vec3 cc = hueShift(vec3(1.0, 0.35, 0.5), fi * 0.9) * (0.85 + 0.3 * flap);
+            col = mix(col, cc, sn * 0.95);
         } else {                                                             // Dollarscheine, flattern
             vec2 d = rot(0.6 * sin(age * 3.0 + fi * 2.0) + h1 * 0.8) * (p - pos);
             float flap = 0.45 + 0.55 * abs(cos(age * 6.0 + fi));
@@ -258,7 +274,7 @@ void main() {
     }
     // Blitz (Zukunft): beim Drop und zum Jackpot schlägt er von oben in die Walzen ein
     float boltAge = -1.0, boltSeed = uSeed;
-    if (uStyle > 2.5) {
+    if (uStyle > 2.5 && uStyle < 3.5) {
         if (uDropT >= 0.0 && uDropT < 1.5) boltAge = uDropT;
         if (jackpot > 0.0 && resultT < 1.2) { boltAge = resultT * 0.5; boltSeed = 42.0; }
     }
@@ -446,7 +462,7 @@ void main() {
         col += (noise(vUv * 250.0 + t * 20.0) - 0.5) * 0.15 * gl;
     }
     // Zukunft: Dollarregen bei Gewinn, Feuerspuren + Professor bei großem, Jackpot = Blitz und die Zeitmaschine fährt durch
-    if (uStyle > 2.5) {
+    if (uStyle > 2.5 && uStyle < 3.5) {
         if (result && uWin > 0.5) col = rain(col, p, aspect, resultT, big > 0.5 ? 50.0 : 24.0, 3.0);
         if (big > 0.5 && jackpot < 0.5) {
             for (int k = 0; k < 2; k++) {
@@ -492,6 +508,58 @@ void main() {
             col = mix(col, BOLT * 1.7, clamp(b * boltK * 2.5, 0.0, 1.0));
             col += vec3(1.0) * ex(-length(p - hit) * 6.0) * boltK * 0.9;
             col += reelsOnly * boltK * 0.8 * step(0.7, boltK);
+        }
+    }
+    // Bonbon (Regenbogenland): Konfetti bei jedem Gewinn, Luftballons bei großem, Jackpot = das Einhorn galoppiert mit
+    // Regenbogenspur über die Walzen, Drop = Regenbogenwelle über die Walzen
+    if (uStyle > 3.5) {
+        if (result && uWin > 0.5) col = rain(col, p, aspect, resultT, big > 0.5 ? 50.0 : 26.0, 4.0);
+        if (big > 0.5) {
+            for (int k = 0; k < 9; k++) {                                       // glänzende Luftballons steigen auf
+                float fk = float(k);
+                float h1 = hash12(vec2(fk, 23.0)), h2 = hash12(vec2(fk, 29.0));
+                float age = resultT * (0.16 + 0.1 * h2) - h1 * 0.5;
+                if (age < 0.0) continue;
+                vec2 c = vec2((h1 - 0.5) * aspect * 0.85 + 0.03 * sin(t * 1.3 + fk * 2.0), -0.62 + age);
+                if (c.y > 0.7) continue;
+                float rad = 0.05 + 0.02 * h2 + 0.006 * uBassS;
+                vec2 d = (p - c) / vec2(rad, rad * 1.18);
+                float r = length(d);
+                if (r < 1.6) {
+                    float body = smoothstep(1.0, 0.94, r);
+                    vec3 bc = hueShift(vec3(1.0, 0.25, 0.45), fk * 0.9 + 0.3);
+                    vec3 shade = bc * (0.55 + 0.45 * (1.0 - r * r)) + vec3(1.0) * smoothstep(0.28, 0.0, length(d - vec2(-0.35, 0.4))) * 0.8;
+                    col = mix(col, shade, body * 0.95);
+                }
+                float str = smoothstep(0.004, 0.0, abs(p.x - c.x - 0.006 * sin((p.y - c.y) * 40.0 + t * 3.0))) * step(p.y, c.y - rad * 1.15) * step(c.y - rad * 1.15 - 0.16, p.y);
+                col = mix(col, vec3(0.95), str * 0.6);
+            }
+        }
+        if (jackpot > 0.5) {
+            float drive = clamp((resultT - 0.6) / 3.4, 0.0, 1.0);
+            float cy = ymid - 0.2 + 0.03 * abs(sin(t * 9.0));
+            float cx = ax0 - 0.5 + drive * (ax1 - ax0 + 1.0);
+            if (resultT >= 0.6) {                                               // Regenbogenspur hinter dem Einhorn, klingt aus
+                float tail = smoothstep(cx - 1.3, cx - 0.1, p.x) * step(p.x, cx - 0.05);
+                if (drive >= 1.0) tail = smoothstep(ax0 - 0.2, ax1 + 0.4, p.x) * ex(-(resultT - 4.0) * 0.9);
+                float yy = (p.y - (cy + 0.14 + 0.012 * sin(p.x * 14.0 - t * 6.0))) / 0.11;
+                if (abs(yy) < 1.0 && tail > 0.01) {
+                    vec3 rb = hueShift(vec3(1.0, 0.2, 0.25), (0.5 - yy * 0.5) * 4.6);
+                    col = mix(col, rb * 1.15, tail * smoothstep(1.0, 0.8, abs(yy)) * 0.85);
+                }
+            }
+            if (resultT >= 0.6 && drive < 1.0) {
+                float frame = mod(floor(t * 12.0), 8.0);                        // Galoppzyklus (Zellen 0..7)
+                vec4 uni = figAt(frame, p, vec2(cx, cy), 0.28);
+                col = mix(col, uni.rgb * (1.0 + 0.25 * uBeatPulse), uni.a);
+                col += vec3(1.0, 0.8, 0.95) * ex(-length(p - vec2(cx + 0.2, cy + 0.3)) * 9.0) * 0.5;
+            }
+            col = mix(col, hueShift(col, t * 2.5), 0.3 * ex(-resultT * 0.25));  // die Walzen laufen durch den Regenbogen
+        }
+        if (uDropT >= 0.0 && uDropT < 2.5) {                                    // Drop: Regenbogenwelle von links nach rechts
+            float wx = ax0 - 0.2 + uDropT * (ax1 - ax0 + 0.4) / 1.6;
+            float wave = ex(-sq((p.x - wx) * 7.0)) * (1.0 - uDropT / 2.5);
+            col = mix(col, hueShift(vec3(1.0, 0.3, 0.45), p.y * 5.0 + t * 2.0) * 1.2, wave * 0.6);
         }
     }
     // Gewinn: Blende und Stege leuchten mit

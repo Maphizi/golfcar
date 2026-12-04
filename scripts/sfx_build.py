@@ -209,6 +209,61 @@ def green() -> None:
 
 
 
+# ---- Regenbogenland: Fahrradklingel, Spielzeughupe, Feenstaub, Rutschpfeife, Boing
+def rainbow() -> None:
+    bell = np.zeros(int(SR * 1.3))                                          # Hupe: zweimal Fahrradklingel
+    for i0 in (0.0, 0.32):
+        dur = 0.9
+        seg = (sine(2350, t(dur)) + 0.6 * sine(3120, t(dur)) + 0.3 * sine(4700, t(dur))) * np.exp(-t(dur) * 7.0)
+        i = int(i0 * SR)
+        bell[i:i + len(seg)] += seg
+    write("rainbow_horn", echo(bell, 0.11, 0.25, 2))
+    toot = np.zeros(int(SR * 0.9))                                          # zweiter Ton: Spielzeughupe, drei Stöße
+    for i0, f0 in ((0.0, 392.0), (0.22, 392.0), (0.44, 523.0)):
+        tt = t(0.18)
+        seg = lowpass(square(f0 * vib(tt, 30.0, 0.02), tt), 2600) * env(len(tt), 0.01, 0.03, 0.8, 0.05)
+        i = int(i0 * SR)
+        toot[i:i + len(seg)] += seg
+    write("rainbow_horn2", toot)
+    dust = np.zeros(int(SR * 1.6))                                          # Feenstaub: perlende Glöckchen aufwärts
+    for k in range(14):
+        f0 = 1568.0 * 2 ** (rng.choice([0, 2, 4, 7, 9, 12, 14, 16]) / 12.0)
+        dur = 0.5
+        seg = (sine(f0, t(dur)) + 0.25 * sine(f0 * 3.01, t(dur))) * np.exp(-t(dur) * 9.0)
+        i = int((k * 0.07 + rng.uniform(0.0, 0.03)) * SR)
+        dust[i:i + len(seg)] += seg * 0.6
+    write("rainbow_fx1", echo(dust, 0.13, 0.3, 2))
+    up = sweep(350, 1700, 0.45, sine, 0.7) * env(int(SR * 0.45), 0.02, 0.05, 0.9, 0.08)   # Rutschpfeife hoch und runter
+    down = sweep(1700, 300, 0.55, sine, 1.4) * env(int(SR * 0.55), 0.02, 0.05, 0.9, 0.15)
+    write("rainbow_fx2", np.concatenate([up, down]))
+    tt = t(0.7)                                                             # Boing: Feder mit fallender Tonhöhe
+    boing = sine(180 * (1 + 0.9 * np.exp(-tt * 6.0)) * (1 + 0.25 * np.sin(2 * np.pi * 14 * tt) * np.exp(-tt * 3.0)), tt)
+    write("rainbow_fx3", lowpass(boing * np.exp(-tt * 3.5), 2500))
+
+
+def rainbow_attract() -> None:
+    # AN: aufsteigender Glöckchen-Dreiklang mit Glitzer
+    on = np.zeros(int(SR * 1.3))
+    for k, f0 in enumerate((1047, 1319, 1568, 2093)):
+        dur = 0.7
+        seg = (sine(f0, t(dur)) + 0.3 * sine(f0 * 2.0, t(dur))) * np.exp(-t(dur) * 5.0)
+        i = int(k * 0.13 * SR)
+        on[i:i + len(seg)] += seg * 0.7
+    write("rainbow_attract_on", echo(on, 0.12, 0.3, 2))
+    # AUS: derselbe Dreiklang abwärts, dann ein kleiner Boing
+    off = np.zeros(int(SR * 1.2))
+    for k, f0 in enumerate((2093, 1568, 1319, 1047)):
+        dur = 0.5
+        seg = sine(f0, t(dur)) * np.exp(-t(dur) * 6.0)
+        i = int(k * 0.11 * SR)
+        off[i:i + len(seg)] += seg * 0.6
+    tt = t(0.4)
+    bo = sine(160 * (1 + 0.8 * np.exp(-tt * 7.0)), tt) * np.exp(-tt * 5.0)
+    i = int(0.6 * SR)
+    off[i:i + len(bo)] += bo * 0.8
+    write("rainbow_attract_off", off)
+
+
 # ---- Autopilot-Schalter: AN (Schalter runter) und AUS (Schalter hoch) ----
 def spacetaxi_attract() -> None:
     # AN: Autopilot engage – aufsteigender Sweep + Bestaetigungs-Doppelton
@@ -292,6 +347,8 @@ def main() -> int:
     cyber_attract()
     future_attract()
     green_attract()
+    rainbow()               # neue Themen ans Ende: der Zufallsgenerator der älteren Klänge bleibt unverändert
+    rainbow_attract()
     return 0
 
 

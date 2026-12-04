@@ -44,6 +44,7 @@ echo "== Lollipop-Casino =="
 scale candy_frame assets/slots/candy_frame.png 1920 1080
 for n in candy_sweets candy_stable candy_bakery; do scale $n assets/slots/$n.png 768 510; done
 slice hero_unicorn hero_unicorn.png 8 1 256
+slice hero_unicorn hero_unicorn_fig.png 8 1 192         # Figurenbogen des Slot-Shaders (Zellen 192 px)
 echo "== Wolkenwiese =="
 for n in day dawn sunset night; do plate meadow_$n meadow_$n.png; done
 slice meadow_things meadow_things.png 8 3 192

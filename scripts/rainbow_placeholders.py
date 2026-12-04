@@ -138,6 +138,7 @@ def main() -> int:
     sheet("unicorn_main", 8, 4, 256, 288, shape="head")
     sheet("unicorn_costumes", 8, 2, 256)
     sheet("hero_unicorn", 8, 1, 256, shape="side")
+    sheet("hero_unicorn_fig", 8, 1, 192, shape="side")
     for n, a, b in (("day", (110, 185, 255), (120, 210, 110)), ("dawn", (255, 190, 170), (150, 200, 130)),
                     ("sunset", (255, 140, 90), (110, 150, 90)), ("night", (15, 20, 70), (30, 60, 60))):
         def meadow(s, w, h):

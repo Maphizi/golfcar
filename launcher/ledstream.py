@@ -40,10 +40,12 @@ SCENE_BASE = {
     "hearttree": "heart", "square": "square",
     "blackice": "glitch", "paradox": "glitch", "overdose": "glitch",
     "hal": "hal",
+    "rainbowride": "candy", "candyvortex": "candy", "unicorn": "candy", "cloudmeadow": "candy", "greyland": "candy",
 }
 PLANET_COLORS = ([235.0, 160.0, 60.0], [70.0, 120.0, 255.0], [220.0, 60.0, 40.0], [90.0, 200.0, 110.0],
                  [170.0, 90.0, 255.0], [180.0, 230.0, 255.0], [255.0, 200.0, 120.0])
-STATE_PROFILE = re.compile(r"^(rooftop_(rain|fog|acid|ash)|hearttree_(spring|summer|autumn|winter)|square_\d+|campfire_big)$")
+STATE_PROFILE = re.compile(r"^(rooftop_(rain|fog|acid|ash)|hearttree_(spring|summer|autumn|winter)|square_\d+|campfire_big"
+                           r"|cloudmeadow_(dawn|day|sunset|night))$")
 DRGB = 2                                     # bis 490 LEDs in einem Paket
 DNRGB = 4                                    # mit Startindex, 489 LEDs je Paket (Ketten über 490 LEDs)
 DRGBW = 3                                    # 4 Kanäle je LED (nur mit col_remap)
@@ -56,6 +58,9 @@ YELLOW = np.array([255.0, 170.0, 0.0])
 BLUE = np.array([40.0, 120.0, 255.0])
 ORANGE = np.array([255.0, 110.0, 0.0])
 WHITE = np.array([255.0, 255.0, 255.0])
+RAINBOW7 = np.array([[255, 15, 20], [255, 85, 0], [255, 185, 0], [30, 215, 40], [0, 180, 255], [45, 55, 255],   # Regenbogenland:
+                     [185, 35, 255]], dtype=float)                                                             # sieben satte Streifen
+CANDY_BAND = 17                              # LEDs je Farbstreifen (ein Regenbogen = 7 Streifen = 119 LEDs)
 CW_WIN = np.array([[255, 107, 173], [64, 242, 224], [255, 194, 71], [173, 133, 255],          # Uhrturm: die acht Neonfarben
                    [115, 255, 148], [255, 128, 82], [107, 173, 255], [255, 158, 107]], dtype=float)  # der Schaufenster
 
@@ -166,6 +171,7 @@ class LedStream:
         self.drips: list[list] = []
         self.drip_next = 0.0
         self.vdots = None
+        self.candy = None                                         # Regenbogenland: Zustand des Programms "candy"
         self.c_red, self.c_green = RED.copy(), GREEN.copy()       # Farben des Störprogramms (Systemfehler rot/grün, sonst Thema)
         self.scr_col = None                                       # Bildschirmfarbe (Hauptfarbe, Akzent), weich nachgeführt
         self.field = None                                         # HAL: ein einzelnes Feld wandert im Beat-Schritt durch
@@ -282,6 +288,27 @@ class LedStream:
             return                                                # Uhrturm: Blitz, Figuren, Tanzball kommen aus led_state
         if self.base == "drive" and n.startswith("neonrace_"):
             return                                                # Neonfahrt: Start, Nitro, Hupe, Polizei kommen aus led_state
+        if self.base == "candy":                                  # Regenbogenland: fast alles kommt aus led_state
+            if STATE_PROFILE.match(n):
+                self.tint, self.tint_until = (col, col2), now + 1e9   # Tageszeit der Wolkenwiese
+            elif n in ("rainbowride", "candyvortex", "unicorn", "cloudmeadow", "greyland"):
+                pass                                              # Modusprofil: die Tageszeit-Tönung bleibt bis zur nächsten
+            elif "grey" in n or "blackout" in n:
+                pass                                              # Grau und Stille zeigt das Programm über sat/grey/level
+            elif any(k in n for k in ("boost", "loop", "beam", "burp", "drop", "rainbow", "eject")):
+                if self.candy is not None:
+                    self.candy["burst"] = now                     # Regenbogenstoß von der Mitte
+                if "boost" in n or "loop" in n:
+                    self.boost_until = now + 3.0
+            elif "gate" in n:
+                self._add(now, "wave", 2.6, WHITE * 0.8, d=1.0)   # Wolkentor: weiße Welle von vorne nach hinten
+            elif "throw" in n:
+                self._add(now, "swallow", 2.2, col, d=self.rng.choice((1.0, -1.0)))
+            elif n == "horn":
+                self._add(now, "blink2", 0.7, col)
+            else:
+                self._add(now, "wave", 2.6, col, d=self.rng.choice((1.0, -1.0)))
+            return
         if self.base == "city" and ("lightning" in n or "blackout" in n or "fireworks" in n):
             return                                                # Dachterrasse: Blitz, Stromausfall, Feuerwerk kommen aus led_state
         if STATE_PROFILE.match(n):
@@ -402,7 +429,7 @@ class LedStream:
                 self.c_red, self.c_green = self.scr_col, self.scr_acc
         if live and self.e_fast > 1.5 * self.energy + 0.15 and self.energy > 0.1 and now - self.last_drop > 12.0 and now - self.t_first > 5.0:
             self.last_drop = now
-            self.flash = 0.0 if self.base in ("heart", "trip", "forest", "clockwork") else 0.55   # Drop: weicher Aufheller (ruhige Programme: keiner)
+            self.flash = 0.0 if self.base in ("heart", "trip", "forest", "clockwork", "candy") else 0.55   # Drop: weicher Aufheller (ruhige Programme: keiner)
             self.flash_col = self.col3
         self.flash *= 0.86
         self.glow *= 0.80
@@ -435,6 +462,8 @@ class LedStream:
             frame = self._trip(now, dt, st, bass, high, is_beat, live)
         elif program == "city":                                   # Dachterrasse: Fensterfront der Stadt
             frame = self._city(now, dt, st, bass, high, is_beat, live)
+        elif program == "candy":                                  # Regenbogenland: Bonbon-Regenbogenstreifen
+            frame = self._candy(now, dt, st, bass, high, is_beat, live)
         elif program == "stars":
             frame = self._stars(now, dt, st, bass, high, is_beat, live)
         elif program == "panels":                                 # Orakel: je LED eine Tafelfarbe
@@ -1758,6 +1787,127 @@ class LedStream:
         frame += np.outer(head * (0.75 if driving else 0.35), dash_col)
         if bk > 0.3 and self.nrng.random() < 0.8 * dt:
             self._add(now, "comet", 1.2, np.array([170.0, 210.0, 255.0]), d=1.0)
+        return frame
+
+    def _candy(self, now, dt, st: dict, bass, high, is_beat, live) -> np.ndarray:
+        """Regenbogenland (rainbowride, candyvortex, unicorn, cloudmeadow, greyland): die Kette trägt Bonbon-Regenbögen aus
+        sieben satten Streifen à CANDY_BAND LEDs (RAINBOW7, weiche Kanten). Die Streifen wandern von vorne nach hinten:
+        mit `flow` der Szene (Strecke in Kettenlängen, Rutsche = Fahrt), einer leisen Eigenbewegung und je Beat um einen
+        Streifen (weich eingerastet). led_state der Szenen (alles optional): `flow`, `speed` 0..1 (Glitzer zieht als
+        Streifen nach hinten), `sat` 0..1 und `grey` (7 Werte: wie tot jede Farbe ist; Grauland), `level` 0..1 Helligkeit,
+        `sparkle` 0..1 Glitzer (sonst die Höhen), `burst_t0` = Regenbogenstoß von der Mitte zu beiden Enden (ohne den
+        Schlüssel löst der Drop ihn aus), `inward` = Streifen laufen von beiden Enden zur Mitte, Mitte glimmt mit dem Bass
+        (Strudel), `bands` = Pegel je Farbe (Luftballons des Einhorns), `heart` 0..1 = roter Herzschlag in der Mitte
+        (Stille in Grauland). Wolkenwiese (`day` im Zustand): Himmel in der Farbe der Tageszeit (Tönung cloudmeadow_*)
+        mit treibenden Wolken, der Regenbogen steht als ein Bogen in der Kettenmitte (Stärke `rainbow`), nachts (`night`)
+        Glühwürmchen; kein Beat-Schritt."""
+        n = self.n
+        x = self._idx()
+        c = self.candy
+        if c is None:
+            c = self.candy = {"flow": float(st.get("flow", 0.0) or 0.0), "own": 0.0, "burst": -100.0, "seen": st.get("burst_t0"),
+                              "drop": self.last_drop, "grey": np.zeros(7), "sat": 1.0, "level": 1.0, "bands": np.ones(7),
+                              "flies": self.nrng.uniform(0.0, 1.0, (max(3, n // 90), 3)),
+                              "clouds": self.nrng.uniform(0.0, 1.0, (3, 2))}
+        meadow = "day" in st
+        inward = bool(st.get("inward", False))
+        reps = max(1.0, n / (7.0 * CANDY_BAND))                    # Regenbögen über die Kette
+        k = min(1.0, dt * 4.0)
+        c["sat"] += (float(st.get("sat", 1.0)) - c["sat"]) * k
+        c["level"] += (float(st.get("level", 1.0)) - c["level"]) * k
+        grey = st.get("grey")
+        if grey is not None and len(grey) >= 7:
+            c["grey"] += (np.clip(np.asarray(grey[:7], dtype=float), 0.0, 1.0) - c["grey"]) * k
+        else:
+            c["grey"] *= 1.0 - k
+        bands = st.get("bands")
+        if bands is not None and len(bands) >= 7:
+            c["bands"] += (np.clip(np.asarray(bands[:7], dtype=float), 0.0, 1.0) - c["bands"]) * min(1.0, dt * 10.0)
+        # Strecke: Szene + Eigenbewegung + Beat-Schritt
+        target = float(st.get("flow", 0.0) or 0.0)
+        if abs(target - c["flow"]) > 0.5:
+            c["flow"] = target                                    # Sprung (Szenenwechsel, Überlauf): nicht hinterherziehen
+        c["flow"] += (target - c["flow"]) * min(1.0, dt * 6.0)
+        boost = 3.0 if now < self.boost_until else 1.0
+        c["own"] += dt * (0.004 if meadow else (0.012 + 0.05 * self.e_fast * live)) * boost
+        u = c["flow"] + c["own"] + (0.0 if meadow else self.step_s / (7.0 * reps))
+        pos = (0.5 - np.abs(x - 0.5)) if inward else x
+        q = (pos * reps - u) * 7.0
+        qi = np.floor(q)
+        bi = qi.astype(int) % 7
+        w = np.clip((q - qi - 0.72) / 0.28, 0.0, 1.0)
+        w = (w * w * (3.0 - 2.0 * w))[:, None]
+        nxt = (bi + 1) % 7
+        col = RAINBOW7[bi] * (1.0 - w) + RAINBOW7[nxt] * w
+        g = (c["grey"][bi][:, None] * (1.0 - w) + c["grey"][nxt][:, None] * w)
+        ash = col.mean(axis=1, keepdims=True) * np.array([0.42, 0.42, 0.47])
+        col = col * (1.0 - g) + ash * g                           # gestorbene Farbe: fahles Grau
+        dying = (g > 0.05) & (g < 0.9)
+        if dying.any():                                           # eine sterbende Farbe flackert
+            col *= 1.0 - 0.45 * dying * (self.nrng.random((n, 1)) < 0.3)
+        col = ash + (col - ash) * c["sat"]
+        shimmer = 0.78 + 0.22 * np.sin(x * reps * math.pi + now * 0.8)
+        lvl = (0.2 + 0.32 * self.bass_s * live + 0.1 * self.bar_lift) * shimmer
+        if bands is not None:                                     # Einhorn: jede Farbe atmet mit ihrem Band
+            lvl *= 0.3 + 0.9 * (c["bands"][bi] * (1.0 - w[:, 0]) + c["bands"][nxt] * w[:, 0])
+        frame = col * lvl[:, None]
+        if meadow:                                                # Wolkenwiese: Himmel, Wolken, ein stehender Bogen
+            sky, _ = self._base_col()
+            sk = 0.11 + 0.04 * math.sin(now * 0.3) + 0.1 * self.bass_s * live
+            base = np.outer(np.full(n, sk), sky)
+            cl = c["clouds"]
+            cl[:, 0] = (cl[:, 0] + dt * (0.004 + 0.004 * cl[:, 1])) % 1.0
+            night = float(st.get("night", 0.0))
+            for cx, cw in cl:
+                base += np.outer(np.exp(-((x - cx) / (0.05 + 0.05 * cw)) ** 2) * 0.1 * (1.0 - 0.8 * night), WHITE)
+            arc_q = np.clip(((x - 0.5) / 0.44 + 0.5) * 7.0, 0.0, 6.999)
+            ai = np.floor(arc_q).astype(int)
+            aw = np.clip((arc_q - ai - 0.7) / 0.3, 0.0, 1.0)[:, None]
+            arc = RAINBOW7[ai] * (1.0 - aw) + RAINBOW7[np.minimum(ai + 1, 6)] * aw
+            strength = 0.25 + 0.75 * float(st.get("rainbow", 0.3))
+            win = np.exp(-((x - 0.5) / 0.215) ** 6) * strength
+            frame = base * (1.0 - win[:, None]) + arc * (win * (0.25 + 0.3 * self.bass_s * live))[:, None]
+            if night > 0.05:                                      # Glühwürmchen: wenige, langsam, gelbgrün
+                fl = c["flies"]
+                fl[:, 0] = (fl[:, 0] + dt * 0.006 * (fl[:, 1] - 0.5)) % 1.0
+                amp = night * (0.5 + 0.5 * np.sin(now * (0.6 + fl[:, 2]) + fl[:, 1] * 20.0)) ** 3
+                gl = (np.exp(-((x[None, :] - fl[:, 0:1]) / 0.004) ** 2) * amp[:, None]).sum(axis=0)
+                frame += np.outer(gl * 0.7, np.array([190.0, 255.0, 60.0]))
+        frame *= c["level"]
+        if inward:                                                # Strudel: die Mitte glimmt mit dem Bass
+            centre = np.exp(-((x - 0.5) / (0.04 + 0.08 * self.bass_s)) ** 2) * (0.15 + 0.55 * self.bass_s) * live
+            frame += np.outer(centre, np.array([255.0, 150.0, 215.0]))
+        # Glitzer: Höhen bzw. sparkle der Szene; bei Tempo zieht er als Streifen nach hinten
+        rate = float(st.get("sparkle", high)) * (0.35 if meadow else 1.0)
+        cnt = int(self.nrng.poisson(max(0.0, rate) * n * 0.012))
+        if cnt:
+            self.glow[self.nrng.integers(0, n, cnt)] = 1.0
+        speed = float(st.get("speed", 0.0))
+        if speed > 0.3:
+            self.glow = np.roll(self.glow, (-1 if self.reverse else 1) * (1 + int(speed * 2.5)))
+        frame += np.outer(self.glow, WHITE) * (0.75 * (0.25 + 0.75 * c["sat"]) * c["level"])
+        heart = float(st.get("heart", 0.0))
+        if heart > 0.01:                                          # Stille in Grauland: ein Herzschlag in Farbe
+            frame += np.outer(np.exp(-((x - 0.5) / 0.035) ** 2) * heart, np.array([255.0, 20.0, 50.0]))
+        # Regenbogenstoß: von der Szene gemeldet, sonst beim Drop
+        t0 = st.get("burst_t0")
+        if "burst_t0" in st:
+            if t0 is not None and t0 != c["seen"]:
+                c["seen"] = t0
+                if now - float(t0) < 1.5:
+                    c["burst"] = now
+        elif self.last_drop != c["drop"]:
+            c["burst"] = now
+        c["drop"] = self.last_drop
+        age = now - c["burst"]
+        if 0.0 <= age < 2.4:
+            fade = max(0.0, 1.0 - age / 2.4)
+            r = min(0.56, age / 1.5 * 0.5)
+            d = np.abs(x - 0.5)
+            head = np.exp(-((d - r) / 0.02) ** 2)
+            trail = (d < r) * np.exp(-(r - d) / 0.14)
+            frame = frame * (1.0 + 1.6 * trail * fade)[:, None] + np.outer(trail * fade * 0.25, WHITE) \
+                + RAINBOW7[bi] * (head * fade * 0.9)[:, None] + np.outer(head * fade * 0.5, WHITE)
         return frame
 
     def _vortex(self, now, dt, st: dict, bass, high, is_beat, live) -> np.ndarray:

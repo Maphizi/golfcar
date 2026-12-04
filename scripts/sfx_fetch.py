@@ -41,6 +41,13 @@ SOUNDS = {
     "owl": "e8b6d605f5a1bb36c29e4e21ef754209.wav",
     "wolf_howl": "5e36d74bb16aa5085b901362788b0fbf.wav",
     "crickets": "cae6206eb3c57bb8c4b3e2ca362dfa6d.wav",
+    "whinny": "f9513bacf2fc665de05a8dd9bcb88117.wav",          # Regenbogenland
+    "toy_honk": "67aadcd28620ecdcdee2ad8eeebefa20.wav",
+    "magic_spell": "1cb60ecdb1075c8769cb346d5c2a22c7.wav",
+    "fairydust": "b92de59d992a655c1b542223a784cda6.wav",
+    "wand": "d182adef7a68a5f38f1c78ab7d5afd6a.wav",
+    "big_boing": "00d6e72ef8bf7088233e98fbcee0ec6d.wav",
+    "squeaky_toy": "09d36c3c7531a0a1224437f3994bad40.wav",
 }
 
 
@@ -252,6 +259,23 @@ def recipes() -> dict:
             return cut(x, seconds, fade) if seconds else x
         return f
 
+    def horn_rainbow():                                              # das Einhorn wiehert, mit Feenstaub
+        w, f = load("whinny"), load("fairydust")
+        if w is None:
+            return None
+        w = echo(pitch(w, 3), 0.14, 0.25, 2)
+        return w if f is None else mix((w, 0.0, 1.0), (pitch(f, 5), 0.1, 0.5), (pitch(f, 9), 1.2, 0.4))
+
+    def horn2_rainbow():                                             # Spielzeughupe, dreimal, die letzte höher
+        h = load("toy_honk")
+        return None if h is None else np.concatenate([h, np.zeros(int(0.08 * SR)), h, np.zeros(int(0.08 * SR)), pitch(h, 5)])
+
+    def fx3_rainbow():                                               # Boing und Quietscheente
+        b, q = load("big_boing"), load("squeaky_toy")
+        if b is None:
+            return None
+        return b if q is None else mix((b, 0.0, 1.0), (q, 0.55, 0.8), (pitch(q, 4), 0.95, 0.8))
+
     def siren():
         s = load("police_siren")
         return None if s is None else repeat(s, 3, 0.0)
@@ -269,6 +293,8 @@ def recipes() -> dict:
         "future_fx3": simple("whiz"),
         "green_horn": horn_green, "green_fx1": simple("owl"), "green_fx2": simple("wolf_howl", 3.5, 0.5),
         "green_fx3": simple("crickets", 2.5, 0.6),
+        "rainbow_horn": horn_rainbow, "rainbow_horn2": horn2_rainbow, "rainbow_fx1": simple("magic_spell"),
+        "rainbow_fx2": simple("wand"), "rainbow_fx3": fx3_rainbow,
     }
 
 
