@@ -134,7 +134,7 @@ class Controller:
         self.auto_start = float(scene_cfg.get("auto_start", AUTO_START))
         self.restart_after = float(scene_cfg.get("restart_after", RESTART_AFTER))
         self.rider_cells = max(1, min(4, int(scene_cfg.get("rider_cells", 4))))   # 1 = nur die Zelle "geradeaus" benutzen
-        self.rider_size = float(scene_cfg.get("rider_size", 0.8))       # Zellenhöhe des Einhorns in Bildhöhen
+        self.rider_size = float(scene_cfg.get("rider_size", 0.7))       # Zellenhöhe des Einhorns in Bildhöhen
         self.seed = self.rng.uniform(1.0, 100.0)
         now = time.monotonic()
         self.last = now
@@ -223,7 +223,8 @@ class Controller:
     def _hill(self, s: float) -> float:
         """Wölbung der Bahn voraus: positiv = es geht bergauf, negativ = Kuppe (Bahn fällt hinter der Kuppe weg)."""
         k = self.seed
-        return 0.0042 * math.sin(s * 0.017 + 2.0 * k) + 0.0028 * math.sin(s * 0.041 + 0.7 * k)
+        h = 0.0042 * math.sin(s * 0.017 + 2.0 * k) + 0.0028 * math.sin(s * 0.041 + 0.7 * k)
+        return h if h > 0.0 else h * 0.2                                 # Kuppen flach halten: die Kuppe liegt sonst direkt vor der Nase
 
     # -- Aktionen ----------------------------------------------------------
     def start(self, auto: bool = False) -> None:
@@ -426,7 +427,12 @@ class Controller:
                 continue
             keep.append(sp)
         self.sprites = keep
+        # Donut-Tor und Farbdieb kommen auch im Schritttempo (Stille) in ein paar Sekunden heran
+        crawl = max(0.0, 6.5 - self.speed * V) * dt * (1.0 if self.riding else 0.0)
+        if self.donut_s is not None:
+            self.donut_s -= crawl
         if self.thief is not None:                                       # näher = er zielt mit dem Trichter auf uns
+            self.thief.s -= 0.6 * crawl
             z = self.thief.s - self.dist
             self.thief.cell = 3 if z > 16.0 else (4 if z > 6.0 else 5)
         for i, fl in enumerate(self.flyers):

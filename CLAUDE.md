@@ -469,6 +469,30 @@ Mitte), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 
+### Das Einhorn (`visualizers/scenes/unicorn.py`, Taste 4 / HAL)
+Wie Das Orakel, aber eine feste Figur auf der Bühne `unicorn_scene.png`: EIN Kopf mit 32 Gesten `unicorn_main.png` 8x4 à
+256x288 (`GESTURE_NAMES`) im Rahmen `frame` über `uHeadA/uHeadB/uHeadMix/uHeadPop` (`set_pose`), Hals löst sich in
+Wolkenflausch auf, Mähne wandert im Farbton `uHue` (nur satte Pixel, Weiß bleibt weiß, Horn-Ellipse um `[scenes.unicorn] horn`
+ausgenommen; +`HUE_STEP` alle 8 Beats, Drop = Sprung), Horn glitzert mit den Höhen, Stille = Geste SCHLÄFT + dunkle Bühne +
+Zzz (`uAwake`). Gestensätze `G_LEFT` Flirt (Küsschen = Herzen `uKissT`), `G_RIGHT` beleidigt, `G_UP` Jubel, `G_DOWN` schmollen
+(Knüppel, `gesture_dir`, hält `MANUAL_HOLD` 2,2 s, nochmal = nächste), `IDLE_CALM/MID/WILD` nach Energie, Blinzeln 3-6 s.
+ENTER `sing()` (`SING_CYCLE`, `SING_SECONDS` 6, Noten `uSingT`, `SING_LINES`), SPACE / Kippschalter AN `burp()`: `BURP_SEQ`
+Würgen 0,7 s -> Maul auf 0,5 -> Regenbogen 2,6 -> fix und fertig 1,3; Bogen in sieben Farbbändern `uBurpT`/`uBurpDir` ab
+`uMouth` (`mouth`, Kopf-Einheiten), Süßigkeiten `Candy` (bis `N_GARB` 16, `GARB_GRAVITY`, weg unter `GARB_FLOOR`) ->
+`uGarb0..15` = (x, y, Zelle, Drehung) aus `candy_bits.png` 8x2 à 128, nur im Hüllrechteck `uGarbBox`; BACKSPACE = Zoom zurück.
+Kostüme statt Masken: `unicorn_costumes.png` 8x2 à 256 (`COSTUME_NAMES`, `COSTUME_KIND` hat/eyes/face -> Lage `mask_fit` /
+`eyes_fit` / `face_fit` = dx, dy, Größe in Kopf-Einheiten), `uMaskP` = (Index, Einblendung, Alter), fällt von oben auf den
+Kopf, wackelt je Beat (`uWobble`), ab nach `COSTUME_BEATS` 8-16 Beats; kommt beim Drop, im Takt `COSTUME_EVERY` 45-90 s und
+nach `COSTUME_AUTO_AFTER` 120 s ohne Drop, `COSTUME_MEMORY` 6 ohne Wiederholung. Acht Ballons als Spektrum im Shader (Kugel
+mit Glanzlicht und Schnur, `uBalloons` = x links, x rechts, y, Grundgröße; Größe = `uBands0/1`, schwanken, platzen beim Drop
+`uPopT` und wachsen über `POP_SECONDS` 6 nach), Lichterkette prozedural (`uGarland` = Höhe, Durchhang; Lauflicht `uStep`),
+vier Scheinwerfer im Beat, Konfetti `uBurstT` (zwei Kanonen, `BURST_SECONDS`), Drop `uFlash`. Automatik alle `auto_event`
+20-40 s: Konfetti, Gesten-Salve, Küsschen, Singen, Rülpser (Energie > 0.3, `AUTO_BURP_GAP` 90 s), Kostüm. WLED `unicorn`,
+`unicorn_mask`, `unicorn_burp`, `unicorn_sing`; `led_state()` -> flow, sat, level, sparkle, burst_t0, hue, bands.
+`KITT_UNICORN_POSE=n`, `KITT_UNICORN_COSTUME=n`, `KITT_UNICORN_EVENT=burp|sing|kiss|drop|burst` zum Testen. Alle Lagen sind am
+Platzhalter geschätzt und werden am echten Bild eingemessen.
+Test: `python -m visualizers.engine unicorn --test-signal --demo`.
+
 ### Lollipop-Casino (`visualizers/scenes/candyslots.py`, Taste 5 / Slots)
 Dünne Unterklasse der Slotmaschine: drei Walzen, Rahmen `candy_frame.png`, Automaten `CANDY` (SÜSSWARENLAND `candy_sweets.png`,
 EINHORNSTALL `candy_stable.png`, WOLKENBÄCKEREI `candy_bakery.png`, Jackpot = Regenbogen), Einsatz in Bonbons, `uStyle` 4

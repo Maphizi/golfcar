@@ -5,8 +5,8 @@
 // das Horn (uHorn, Kopf-Einheiten) bleibt golden und glitzert mit den Höhen. Kostüm uMaskTex (8x2 à 256) auf dem Kopf
 // (uMaskP = Index, Einblendung, Alter; uMaskFit = dx, dy, Größe in Kopf-Einheiten), Wackeln/Nicken uWobble (Kostüm,
 // Beat-Nicken, Puls). Acht Luftballons (uBalloons: x erster, x letzter, y, Radius) in Regenbogenfarben = Spektrum
-// (uBands0/1: Größe und Höhe), platzen und wachsen nach (uPopT). Scheinwerfer der Bühne springen je Beat (uStep,
-// uStepPhase). Regenbogenrülpser: sieben Bänder als Bogen aus dem Maul uMouth solange uBurpT >= 0 (Seite uBurpDir),
+// (uBands0/1: Größe und Höhe), platzen und wachsen nach (uPopT). Scheinwerfer der Bühne und die Lichterkette
+// (uGarland = y, Durchhang; 0 = aus) springen je Beat (uStep, uStepPhase). Regenbogenrülpser: sieben Bänder als Bogen aus dem Maul uMouth solange uBurpT >= 0 (Seite uBurpDir),
 // Süßigkeiten uGarb0..15 (x, y in Kopf-Einheiten, Zelle aus uGarbTex 8x2 à 128, Drehung; Hüllrechteck uGarbBox).
 // Singen uSingT (Noten steigen auf), Küsschen uKissT (Herzen), Konfetti uBurstT, Stille = Schlaf (uAwake: Bühne dunkel).
 in vec2 vUv;
@@ -16,7 +16,7 @@ uniform vec2 iResolution;
 uniform float uRms, uBass, uMid, uHigh, uBeat, uSilent;
 uniform sampler2D uAudioTex;
 uniform sampler2D uSceneTex, uHeadTex, uMaskTex, uGarbTex;
-uniform vec2 uSceneSize, uHeadSize, uMaskSize, uGarbSize, uMouth, uHorn;
+uniform vec2 uSceneSize, uHeadSize, uMaskSize, uGarbSize, uMouth, uHorn, uGarland;
 uniform vec3 uFrame, uMaskFit, uWobble;
 uniform vec4 uMaskP, uBalloons, uBands0, uBands1, uGarbBox;
 uniform vec4 uGarb0, uGarb1, uGarb2, uGarb3, uGarb4, uGarb5, uGarb6, uGarb7, uGarb8, uGarb9, uGarb10, uGarb11, uGarb12, uGarb13, uGarb14, uGarb15;
@@ -107,11 +107,24 @@ void main() {
     float sat = lum - min(plate.r, min(plate.g, plate.b));
     float night = 1.0 - uAwake;                                         // Schlaf: Bühne dunkel und bläulich
     col *= mix(vec3(1.0), vec3(0.22, 0.26, 0.5), night * 0.85);
-    // ---- Lichterkette / Lampen der Bühne (helle Punkte oben im Bild): Lauflicht in acht Zonen mit dem Beat
-    float bulbs = smoothstep(0.55, 0.8, lum) * smoothstep(0.55, 0.8, uv.y);
-    float zone = floor(uv.x * 8.0);
-    float run = (mod(zone, 4.0) == mod(uStep, 4.0) ? 1.0 : 0.0) * (1.0 - 0.6 * uStepPhase);
-    col += hsv(zone / 8.0 + uHue * 0.16, 0.6, 1.0) * bulbs * (0.15 + 0.9 * run + 0.5 * uFlash) * live;
+    // ---- Lichterkette über der Bühne (im Shader: fünf Bögen à sechs Birnen bei uGarland = y, Durchhang): Lauflicht mit dem Beat
+    if (uGarland.x > 0.0 && abs(uv.y - uGarland.x + uGarland.y * 0.5) < uGarland.y * 0.5 + 0.045) {
+        float gx = uv.x * 5.0;
+        float sw = floor(gx), gu = fract(gx);
+        float wy = uGarland.x - uGarland.y * 4.0 * gu * (1.0 - gu);
+        col = mix(col, vec3(0.25, 0.15, 0.3), smoothstep(0.003, 0.001, abs(uv.y - wy)) * 0.6);      // Kabel
+        float bi = floor(gu * 6.0);
+        float bu = (bi + 0.5) / 6.0;
+        vec2 bp = vec2((sw + bu) / 5.0, uGarland.x - uGarland.y * 4.0 * bu * (1.0 - bu) - 0.012);
+        float bd = length((uv - bp) * vec2(aspect, 1.0));
+        float gi = sw * 6.0 + bi;
+        float on = (mod(gi + uStep, 4.0) < 1.0 ? 1.0 - 0.5 * uStepPhase : 0.0);
+        float lvl = (0.25 + 0.75 * on + 0.5 * uFlash + 0.2 * uBassS) * (0.25 + 0.75 * live) * (1.0 - 0.6 * night);
+        vec3 bc = hsv(gi / 7.0 + uHue * 0.16, 0.75, 1.0);
+        col = mix(col, bc * (0.45 + 0.75 * lvl) + vec3(0.5) * smoothstep(0.006, 0.0, length((uv - bp - vec2(-0.002, 0.004)) * vec2(aspect, 1.0))),
+                  smoothstep(0.011, 0.009, bd));
+        col += bc * smoothstep(0.05, 0.0, bd) * lvl * 0.55;
+    }
     // ---- Scheinwerfer: vier Kegel von oben auf das Einhorn, der Kegel des Beat-Schritts leuchtet auf
     for (int j = 0; j < 4; j++) {
         float fj = float(j);
@@ -160,7 +173,7 @@ void main() {
         if (hm.a > 0.003) {
             float hl = max(hm.r, max(hm.g, hm.b));
             float hs = hl - min(hm.r, min(hm.g, hm.b));
-            float hornK = smoothstep(1.0, 0.6, length((d - uHorn + vec2(0.0, 0.14)) / vec2(0.17, 0.34)));
+            float hornK = smoothstep(1.0, 0.6, length((d - uHorn + vec2(0.0, 0.25)) / vec2(0.2, 0.42)));
             float colored = smoothstep(0.22, 0.48, hs) * (1.0 - hornK);
             hm.rgb = mix(hm.rgb, hueShift(hm.rgb, uHue), colored);
             hm.rgb *= 1.0 + colored * (0.15 * uBeatPulse + 0.25 * uFlash);                // Mähne leuchtet im Takt
@@ -260,13 +273,16 @@ void main() {
                 col += mix(vec3(1.0, 0.95, 0.7), hsv(h1 + uHue * 0.16, 0.5, 1.0), 0.4) * star * tw * (0.25 + 1.6 * uHighS) * uAwake * live;
             }
         }
-        float dust = step(0.985 - 0.02 * uHighS, hash12(floor(uv * vec2(140.0, 80.0)) + floor(t * 9.0)));
-        col += vec3(1.0, 0.9, 1.0) * dust * (0.1 + 0.9 * uHighS) * smoothstep(1.4, 0.5, length(dHead)) * live * uAwake * 0.6;
+        vec2 dg = uv * vec2(110.0, 62.0);                                                 // Glitzerstaub: weiche Punkte, funkeln
+        vec2 dc = floor(dg);
+        float dh = hash12(dc + floor(t * 5.0 + hash12(dc) * 7.0));
+        float dust = step(0.975 - 0.03 * uHighS, dh) * smoothstep(0.45, 0.05, length(fract(dg) - 0.5));
+        col += vec3(1.0, 0.92, 1.0) * dust * (0.15 + 1.1 * uHighS) * smoothstep(1.5, 0.4, length(dHead)) * live * uAwake;
     }
     // ---- Regenbogenrülpser: sieben Farbbänder im Bogen aus dem Maul, vorne eine Glitzerwolke
     if (uBurpT >= 0.0) {
         vec2 rel = dHead - uMouth;
-        if (rel.y < 0.55 && rel.x * uBurpDir > -0.5 && rel.x * uBurpDir < 2.2) {
+        if (rel.y < 0.75 && rel.x * uBurpDir > -0.6 && rel.x * uBurpDir < 2.3) {
             float len = min(1.7, uBurpT * 1.9);
             float s0 = max(0.0, (uBurpT - 2.6) * 2.4);                                    // am Ende löst er sich vom Maul
             if (s0 < len) {
@@ -274,24 +290,24 @@ void main() {
                 vec2 bp = uMouth;
                 for (int i = 0; i <= 27; i++) {
                     float ss = mix(s0, len, float(i) / 27.0);
-                    vec2 p = uMouth + vec2(uBurpDir * 0.95 * ss, 0.45 * ss - 1.25 * ss * ss);
+                    vec2 p = uMouth + vec2(uBurpDir * 0.95 * ss, 0.8 * ss - 1.3 * ss * ss);
                     float dd = length(dHead - p);
                     if (dd < best) { best = dd; bs = ss; bp = p; }
                 }
-                vec2 tg = normalize(vec2(uBurpDir * 0.95, 0.45 - 2.5 * bs));
+                vec2 tg = normalize(vec2(uBurpDir * 0.95, 0.8 - 2.6 * bs));
                 vec2 nrm = vec2(-tg.y, tg.x) * uBurpDir;                                  // zeigt zur Außenseite des Bogens
                 vec2 dl = dHead - bp;
                 float sd = dot(dl, nrm), al = dot(dl, tg);
-                float thick = (0.06 + 0.15 * bs) * (1.0 + 0.08 * sin(bs * 14.0 - t * 16.0));
+                float thick = (0.085 + 0.2 * bs) * (1.0 + 0.07 * sin(bs * 14.0 - t * 16.0));
                 float capK = (bs <= s0 + 0.001 || bs >= len - 0.001) ? length(vec2(sd, al * 1.0)) : abs(sd);
                 float inside = smoothstep(thick, thick * 0.88, capK);
                 float bf = clamp(0.5 - sd / thick * 0.5, 0.0, 0.999) * 7.0;               // 0 = außen (Rot) .. 7 innen (Violett)
                 vec3 rc = rainbow7(floor(bf));
                 rc *= 0.82 + 0.25 * sin(fract(bf) * PI);                                  // Wulst je Band
-                rc += vec3(1.0) * step(0.93, hash12(floor(dHead * 60.0) + floor(t * 14.0))) * 0.7;   // Glitzer
+                rc += vec3(1.0) * step(0.965, hash12(floor(dHead * 70.0) + floor(t * 12.0))) * 0.6;   // Glitzer
                 col = mix(col, rc, inside * 0.96);
                 col += rc * smoothstep(thick * 2.2, thick, capK) * 0.18 * (1.0 - inside);
-                vec2 tip = uMouth + vec2(uBurpDir * 0.95 * len, 0.45 * len - 1.25 * len * len);   // Glitzerwolke an der Spitze
+                vec2 tip = uMouth + vec2(uBurpDir * 0.95 * len, 0.8 * len - 1.3 * len * len);   // Glitzerwolke an der Spitze
                 float puff = smoothstep(0.4, 0.0, length(dHead - tip)) * step(uBurpT, 1.0);
                 col += vec3(1.0, 0.95, 0.8) * puff * (0.3 + 0.7 * step(0.8, hash12(floor(dHead * 40.0) + floor(t * 20.0))));
             }
@@ -303,8 +319,8 @@ void main() {
             if (float(i) >= uNGarb) break;
             vec4 g = garbAt(i);
             vec2 gd = dHead - g.xy;
-            if (g.y < -50.0 || abs(gd.x) > 0.3 || abs(gd.y) > 0.3) continue;
-            vec4 gc = garbCell(g.z, rot(-g.w) * gd / 0.2);
+            if (g.y < -50.0 || abs(gd.x) > 0.24 || abs(gd.y) > 0.24) continue;
+            vec4 gc = garbCell(g.z, rot(-g.w) * gd / 0.16);
             col = mix(col, gc.rgb * (1.05 + 0.25 * uBeatPulse), gc.a * 0.97);
         }
     }

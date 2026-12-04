@@ -79,62 +79,73 @@ float zoneOn(float z) {
     return step(0.5, hash12(vec2(z, s + floor(uSpinT * 0.1))));                           // zufällig
 }
 
-// Randradius der Watte in Schüssel-Einheiten: Bausche am Rand (ohne Naht: Rauschen auf dem Kreis)
+// Bausch-Feld der Watte: rundliche Klumpen mit scharfen Furchen (|2n-1|-Rauschen) in einem Koordinatensystem, das mit
+// der Drehung mitläuft und zur Mitte hin logarithmisch verdreht ist, so werden aus Klumpen Spiralbausche.
+vec2 swirlPos(vec2 pe, float k) {
+    float r = length(pe), a = atan(pe.y, pe.x);
+    float tw = a - uSpinT * (0.6 + 0.2 * k) - (1.3 - 0.3 * k) * r + k * 2.1;      // innen dreht es voraus
+    return r * vec2(cos(tw), sin(tw));
+}
+float billow(vec2 p) {
+    float v = 0.0, a = 0.55;
+    for (int i = 0; i < 3; i++) { v += a * abs(2.0 * noise(p) - 1.0); p = p * 2.1 + 3.7; a *= 0.5; }
+    return v;
+}
+float puffAt(vec2 pe) { return billow(swirlPos(pe, 0.0) * 2.5 + uSeed); }
+// Rand der Watte in Schüssel-Einheiten (ohne Naht: Rauschen auf dem Kreis), atmet mit Bass und Beat
 float cottonEdge(float a, float fill) {
     vec2 c = vec2(cos(a), sin(a));
     float b = noise(c * 2.3 + uSeed + uSpinT * 0.05) * 0.6 + noise(c * 5.5 - uSpinT * 0.09 + 3.0) * 0.4;
-    return fill * (0.9 + 0.2 * b) * (1.0 + 0.07 * uBassS + 0.04 * uBeatPulse);
+    return fill * (0.93 + 0.14 * b) * (1.0 + 0.07 * uBassS + 0.04 * uBeatPulse);
 }
-
-// Eine Lage Zuckerwatte: feine Fäden entlang einer Spirale (hohe Frequenz quer, niedrige längs) plus weiche Bausche.
-// Liefert (Fäden, Bausch).
-vec2 cottonLayer(float r, float a, float k) {
-    float ang = a - uSpinT * (0.55 + 0.22 * k) + (2.2 - 0.5 * k) * log(r + 0.07) + k * 2.1;
-    vec2 c = vec2(cos(ang), sin(ang));
-    float n1 = noise(c * (2.4 + k) + r * vec2(21.0, 27.0) + k * 9.1 + uSeed);
-    float n2 = noise(c * (4.0 + k) + r * vec2(47.0, 39.0) - k * 5.3);
-    float thread = (1.0 - abs(2.0 * n1 - 1.0)) * 0.62 + (1.0 - abs(2.0 * n2 - 1.0)) * 0.38;
-    float puff = fbm3(c * r * (3.2 + 0.8 * k) + vec2(k * 4.0, uSeed));
-    return vec2(thread, puff);
+// Feine Zuckerfäden: hohe Frequenz quer zur Spirale, niedrige längs
+float threadsAt(vec2 pe, float k) {
+    float r = length(pe);
+    vec2 sp = swirlPos(pe, k) / max(r, 0.02);
+    float n = noise(sp * (2.6 + k) + r * vec2(17.0, 23.0) + k * 9.1 + uSeed);
+    return 1.0 - abs(2.0 * n - 1.0);
 }
 
 // Zuckerwatte in der Schüssel. pe = Schüssel-Koordinaten (Rand der Schüssel bei 1). Liefert Farbe und Deckkraft.
 vec4 cotton(vec2 pe, float fill, float t, float live, float beam) {
     float r = length(pe), a = atan(pe.y, pe.x);
     float edge = cottonEdge(a, fill);
-    if (r > edge + 0.3) return vec4(0.0);
-    vec2 l0 = cottonLayer(r, a, 0.0), l1 = cottonLayer(r, a, 1.0), l2 = cottonLayer(r, a, 2.0);
-    float thread = l0.x * 0.45 + l1.x * 0.33 + l2.x * 0.22;
-    float puff = l0.y * 0.5 + l1.y * 0.3 + l2.y * 0.2;
-    // zwei Zuckerfarben, in breiten Spiralarmen gemischt (man sieht die Drehung)
-    float arm = sin(2.0 * (a - uSpinT * 0.6) + 5.0 * log(r + 0.06) + 3.0 * puff);
-    vec3 cA = hueShift(vec3(1.0, 0.50, 0.78), uHue), cB = hueShift(vec3(0.55, 0.83, 1.0), uHue);
-    vec3 base = mix(cA, cB, smoothstep(-0.35, 0.35, arm + (l1.y - 0.5) * 1.2));
-    base = mix(base, pastel(fract(a / TAU + uSpinT * 0.05 + r * 0.6)), 0.75 * beam);          // Strahl: Watte wird bunt
+    if (r > edge + 0.34) return vec4(0.0);
+    float puff = puffAt(pe);
+    float puffL = puffAt(pe + vec2(-0.045, 0.06));                     // Richtung Licht (oben links): Relief
+    float th = threadsAt(pe, 0.0) * 0.6 + threadsAt(pe, 1.0) * 0.4;
+    vec2 sp = swirlPos(pe, 0.0);
+    // zwei Zuckerfarben in breiten, weichen Spiralarmen (man sieht die Drehung), pastellig
+    float arm = sin(2.0 * atan(sp.y, sp.x) + 4.5 * log(r + 0.12)) + (noise(sp * 2.0 + 7.0) - 0.5) * 1.4;
+    vec3 cA = hueShift(vec3(1.0, 0.62, 0.86), uHue), cB = hueShift(vec3(0.64, 0.87, 1.0), uHue);
+    vec3 base = mix(cA, cB, smoothstep(-0.7, 0.7, arm));
+    base = mix(base, pastel(fract(atan(sp.y, sp.x) / TAU + r * 0.6)), 0.8 * beam);                 // Strahl: Watte wird bunt
     float w1 = variantW(1.0), w2 = variantW(2.0);
-    if (w1 > 0.001) {                                                                          // Regenbogenspirale
-        float h = fract((a - uSpinT * 0.6) / TAU + 0.9 * log(r + 0.06) + 0.12 * puff);
-        base = mix(base, pastel(h), w1);
-    }
-    // Volumen: Licht von oben links, Schatten in den Furchen, Fäden fangen Licht
-    float shade = 0.62 + 0.42 * smoothstep(0.25, 0.7, puff) + 0.18 * thread;
-    shade += 0.16 * dot(pe, vec2(-0.5, 0.75)) / max(fill, 0.3);
-    vec3 col = base * shade;
-    col += vec3(1.0, 0.97, 0.98) * smoothstep(0.78, 0.98, thread) * (0.28 + 0.5 * uHighS * live);   // helle Einzelfäden
-    col = mix(col, vec3(1.0, 0.96, 0.98), 0.18 * smoothstep(0.55, 0.9, puff));                 // weiße Bauschkuppen
+    if (w1 > 0.001) base = mix(base, pastel(fract(atan(sp.y, sp.x) / TAU + 0.5 * r + 0.1 * puff)), w1);   // Regenbogenspirale
+    // Volumen: Klumpen hell, Furchen dunkler und satter, Relief zum Licht, Fäden als feine helle Linien
+    float relief = clamp((puff - puffL) * 2.2, -0.2, 0.24);
+    float light = 0.93 + 0.3 * (puff - 0.42) + relief + 0.1 * dot(pe, vec2(-0.5, 0.75)) / max(fill, 0.3);
+    vec3 deep = base * mix(base, vec3(1.0), 0.55);                                                // Furchen: satter, nie schwarz
+    vec3 col = mix(deep, base, smoothstep(0.12, 0.5, puff)) * max(light, 0.72);
+    col = mix(col, vec3(1.0, 0.97, 0.99), 0.34 * smoothstep(0.45, 0.9, puff + relief));           // weiße Bauschkuppen
+    col *= 0.9 + 0.14 * th;
+    col += vec3(1.0, 0.97, 0.98) * sq(smoothstep(0.7, 1.0, th)) * (0.14 + 0.4 * uHighS * live);
     // Trichter in der Mitte: es geht hinab, dunkler, sattere Farbe, heller Punkt ganz unten
-    float fun = smoothstep(0.34, 0.03, r);
-    col = mix(col, base * base * 0.55, fun * 0.8);
-    col += cA * smoothstep(0.07, 0.0, r) * (0.5 + 0.8 * uBassS * live + 0.6 * uBeatPulse);
+    float fun = smoothstep(0.3, 0.02, r);
+    col = mix(col, base * mix(base, vec3(1.0), 0.2) * 0.75, fun * 0.8);
+    col += cA * smoothstep(0.06, 0.0, r) * (0.4 + 0.8 * uBassS * live + 0.6 * uBeatPulse);
     // Zuckerkristalle glitzern (Höhen)
-    vec2 gp = rot(-uSpinT * 0.55) * pe * 34.0;
-    float gl = step(0.985 - 0.03 * uHighS * live, hash12(floor(gp) + floor(t * 5.0) * 0.13));
-    col += vec3(1.0) * gl * smoothstep(0.5, 0.1, length(fract(gp) - 0.5)) * (0.25 + 0.9 * uHighS * live);
-    // flauschiger Rand: weich auslaufend, einzelne Fäden stehen über
-    float alpha = smoothstep(edge + 0.02, edge - 0.14, r);
-    alpha = max(alpha, sq(sq(thread)) * 1.3 * smoothstep(edge + 0.24, edge - 0.02, r));
-    alpha = clamp(alpha, 0.0, 1.0);
-    col = mix(col, mix(base, vec3(1.0), 0.45) * 1.08, smoothstep(edge - 0.22, edge + 0.05, r) * 0.6);   // durchscheinender Saum
+    vec2 gp = sp * 30.0;
+    float gl = step(0.988 - 0.03 * uHighS * live, hash12(floor(gp) + floor(t * 5.0) * 0.13));
+    col += vec3(1.0) * gl * smoothstep(0.5, 0.1, length(fract(gp) - 0.5)) * (0.2 + 0.9 * uHighS * live);
+    // flauschiger Rand: die Bausche formen den Umriss (Blumenkohl), einzelne Fäden stehen über
+    float body = (edge - r) + (puff - 0.45) * 0.26;
+    float alpha = smoothstep(-0.04, 0.07, body);
+    col = mix(col, mix(base, vec3(1.0), 0.5), (1.0 - smoothstep(0.0, 0.16, body)) * 0.55);         // durchscheinender Saum
+    vec2 cdir = pe / max(r, 0.01);
+    float fuzz = noise(cdir * 17.0 + r * 3.0 + uSeed - uSpinT * 0.2) * 0.6 + noise(cdir * 41.0 + r * 5.0) * 0.4;   // abstehende Fäden
+    float wisp = smoothstep(0.5, 0.85, fuzz) * smoothstep(edge + 0.22, edge - 0.02, r);
+    alpha = clamp(max(alpha, wisp * 0.6), 0.0, 1.0);
     if (w2 > 0.001) {                                                                          // Bonbonwirbel: hartes Pfefferminz
         float st = sin(7.0 * (a - uSpinT * 0.8) + 9.0 * r * r + 1.5 * sin(r * 6.0));
         vec3 cc = mix(vec3(1.0, 0.98, 0.97), hueShift(vec3(0.95, 0.12, 0.3), uHue), smoothstep(-0.12, 0.12, st));
@@ -185,7 +196,7 @@ vec3 throwFx(vec3 col, vec2 qe, float t, int i, float live) {
     float slope = mix(0.03, 0.011, pull);
     float front = ang + swirl * OBJ / rad;
     float rel0 = mod((front - a) * swirl, TAU);
-    float strands = 5.0 + 9.0 * smoothstep(0.15, 0.6, pull);
+    float strands = mix(7.0, 4.0, smoothstep(0.3, 0.9, pull));
     float split = smoothstep(0.14, 0.55, pull);
     for (int k = 0; k < 3; k++) {
         float rel = rel0 + TAU * float(k);
@@ -250,12 +261,12 @@ void main() {
         float age = ringAt(i);
         if (age > 3.0) continue;
         float d = r - Rc - age * RING_V;
-        float fadeR = exp(-age * 1.0);
+        float fadeR = exp(-age * 1.5);
         wave += exp(max(-sq(d * 16.0), -60.0)) * fadeR;
         float band = smoothstep(0.016, 0.008, abs(d)) * fadeR;
         if (band > 0.001) {
             float tw = sin(a * 26.0 + age * 5.0 + float(i) * 2.0 + d * 220.0);
-            vec3 rc = mix(vec3(1.0, 0.98, 0.98), hueShift(vec3(1.0, 0.3, 0.55), uHue + float(i)), smoothstep(-0.2, 0.2, tw));
+            vec3 rc = mix(vec3(1.0, 0.98, 0.98), hueShift(vec3(1.0, 0.25, 0.5), uHue), smoothstep(-0.2, 0.2, tw));
             rc *= 0.75 + 0.5 * smoothstep(0.016, 0.0, abs(d + 0.004));                 // runder Glanz
             ringC += rc * band;
             ringA += band;
@@ -263,12 +274,12 @@ void main() {
     }
     wave = min(wave, 1.5);
     // Lampen der Fabrik: helle Stellen des Bildes leuchten mit der Welle und im Lauflicht
-    float lights = smoothstep(0.72, 0.95, lum);
+    float lights = smoothstep(0.86, 0.98, lum) * smoothstep(R * 1.1, R * 1.35, r);
     float zone = uv.x < 0.36 ? 0.0 : (uv.x > 0.64 ? 1.0 : (uv.y > cen.y ? 2.0 : 3.0));
     float run = zoneOn(zone) * (1.0 - 0.7 * uStepPhase);
-    col += plate * lights * (0.25 * uBassS + 0.9 * run + 1.2 * wave) * live;
-    col += plate * wave * 0.12 * live;
-    col = mix(col, ringC / max(ringA, 1.0), min(ringA, 1.0) * 0.8 * (0.5 + 0.5 * live));
+    col += plate * lights * min(0.2 * uBassS + 0.7 * run + 0.8 * wave, 1.0) * live;
+    col += plate * wave * 0.1 * live * smoothstep(R * 1.1, R * 1.35, r);
+    col = mix(col, ringC / max(ringA, 1.0), min(ringA, 1.0) * 0.9 * (0.5 + 0.5 * live));
     col += vec3(1.0, 0.85, 0.92) * shock * 0.22;
     // Zuckernebel über der Schüssel (Energie), steigt auf
     float mist = fbm3(vec2(q.x * 5.0 + uSeed, q.y * 3.0 - t * 0.25)) * smoothstep(R * 2.6, R * 0.6, abs(q.x))

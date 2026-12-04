@@ -132,16 +132,16 @@ void main() {
             vec2 sp = (uv - uSun) * vec2(aspect, 1.0);
             float a = atan(sp.y, sp.x);
             float rays = noise(vec2(a * 7.0 + t * 0.025, 3.0 + uSeed)) * noise(vec2(a * 17.0 - t * 0.04, 9.0));
-            rays = smoothstep(0.18, 0.6, rays);
+            rays = smoothstep(0.12, 0.75, rays);
             vec3 sunCol = vec3(1.0, 0.93, 0.75) * wDay + vec3(1.0, 0.75, 0.6) * wDawn + vec3(1.0, 0.6, 0.35) * wSun;
-            col += sunCol * rays * exp(max(-length(sp) * 1.3, -60.0)) * sunW * (0.22 + 0.25 * uEnergy) * (0.35 + 0.65 * skyM);
+            col += sunCol * rays * exp(max(-length(sp) * 1.3, -60.0)) * sunW * (0.17 + 0.2 * uEnergy) * (0.3 + 0.7 * skyM);
         }
     }
     // ---- Regenbogen über dem Horizont: sieben weiche Bänder, heller und breiter mit der Energie
     vec2 bp = (uv - uBowGeo.xy) * vec2(aspect, 1.0);
     float ang;
     float fadeH = smoothstep(uHorizon - 0.03, uHorizon + 0.16, uv.y);
-    float bowLight = 1.0 - 0.45 * wNight;
+    float bowLight = 1.0 - 0.55 * wNight;
     if (skyM > 0.01 && uBow.x > 0.01) {
         vec4 b = bow(bp, uBowGeo.z, uBow.y, ang);
         if (b.a > 0.0) {
@@ -164,8 +164,8 @@ void main() {
         if (uBow2.x < 0.999) {                                               // Glitzerkopf
             vec2 hp = vec2(cos(head), sin(head)) * (uBowGeo.z * 1.34 - 0.03);
             float hd = length(bp2 - hp);
-            float spark = hash12(floor(q * 90.0) + floor(t * 12.0));
-            col += vec3(1.0, 0.95, 0.8) * (exp(max(-hd * hd * 500.0, -60.0)) * 0.7 + step(0.9, spark) * exp(max(-hd * hd * 90.0, -60.0)) * 0.8) * skyM * uBow2.y;
+            float spark = hash12(floor(gl_FragCoord.xy) + floor(t * 9.0) * 7.0);
+            col += vec3(1.0, 0.95, 0.8) * (exp(max(-hd * hd * 700.0, -60.0)) * 0.6 + smoothstep(0.93, 1.0, spark) * exp(max(-hd * hd * 220.0, -60.0)) * 0.9) * skyM * uBow2.y;
         }
     }
     // ---- treibende Wolken: weich, Tempo mit den Mitten und dem Wind, von oben beleuchtet
@@ -194,7 +194,7 @@ void main() {
                 float wob = 1.0 + 0.3 * sin(behind * 40.0 - t * 6.0);
                 float a = smoothstep(0.0, 0.2, k) * smoothstep(1.0, 0.8, k) * fade * fade * skyM * smoothstep(0.0, 0.04, behind);
                 col += bowCol(1.0 - k) * a * 0.55 * wob;
-                col += vec3(1.0) * step(0.93, hash12(floor(q * 120.0) + floor(t * 10.0))) * a * 0.8;
+                col += vec3(1.0, 0.97, 0.9) * smoothstep(0.94, 1.0, hash12(floor(gl_FragCoord.xy) + floor(t * 9.0) * 7.0)) * a * 0.9;
             }
         }
     }
@@ -231,14 +231,14 @@ void main() {
         }
     }
     // ---- Glühwürmchen (Nacht): weiche Punkte über der Wiese, mehr mit den Höhen, die Decke bleibt frei
-    if (wNight > 0.05 && uv.y < uHorizon + 0.16) {
+    if (wNight > 0.05 && uv.y < uHorizon + 0.1) {
         float glowSum = 0.0;
         float count = 6.0 + 10.0 * clamp(uHighS * 1.6, 0.0, 1.0);
         for (int i = 0; i < 16; i++) {
             float fi = float(i);
             if (fi >= count) break;
             vec2 h = hash22(vec2(fi * 7.3 + uSeed, fi * 3.1));
-            vec2 c = vec2(h.x, 0.04 + h.y * (uHorizon + 0.06));
+            vec2 c = vec2(h.x, 0.04 + h.y * (uHorizon - 0.02));
             c += vec2(0.035 * sin(t * (0.23 + h.y * 0.2) + fi * 2.0), 0.025 * sin(t * (0.31 + h.x * 0.2) + fi));
             vec2 bd = (c - uBlanket.xy) / vec2(uBlanket.z * 0.62, uBlanket.z * 0.5);
             if (dot(bd, bd) < 1.0) continue;

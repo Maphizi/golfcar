@@ -102,7 +102,7 @@ class Candy:
     def __init__(self, rng: random.Random, mouth: tuple[float, float], side: float):
         self.x, self.y = mouth[0] + rng.uniform(-0.04, 0.04), mouth[1] + rng.uniform(-0.03, 0.03)
         self.vx = side * rng.uniform(0.3, 1.5) + rng.uniform(-0.25, 0.25)       # fliegt mit dem Regenbogen zur Seite
-        self.vy = rng.uniform(0.1, 1.3)
+        self.vy = rng.uniform(0.4, 1.7)
         self.cell = rng.randrange(16)
         self.rot = rng.uniform(0.0, 6.28)
         self.spin = rng.uniform(-6.0, 6.0)
@@ -124,8 +124,9 @@ class Controller:
         self.eyes_fit = vec("eyes_fit", [0.0, 0.05, 0.45])      # Brille vor den Augen
         self.face_fit = vec("face_fit", [0.0, 0.0, 0.8])        # Kostüm über dem ganzen Kopf (Clown, Helm, Maske)
         self.mouth = vec("mouth", [0.0, -0.3])                  # Maul (Kopf-Einheiten)
-        self.horn = vec("horn", [0.0, 0.72])                    # Hornspitze (Kopf-Einheiten): Glitzer, bleibt golden
+        self.horn = vec("horn", [0.0, 0.9])                    # Hornspitze (Kopf-Einheiten): Glitzer, bleibt golden
         self.balloons = vec("balloons", [0.17, 0.83, 0.2, 0.05])   # Ballons: x erster, x letzter, y Grundhöhe, Grundradius
+        self.garland = vec("garland", [0.9, 0.05])              # Lichterkette im Shader: y, Durchhang (y = 0: aus)
         self.auto_event = vec("auto_event", AUTO_EVENT)
         self.seed = self.rng.uniform(1.0, 100.0)
         now = time.monotonic()
@@ -461,7 +462,7 @@ class Controller:
                  "uSeed", "uFrame", "uBalloons", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive", "uBeatPulse", "uStep",
                  "uStepPhase", "uFlash", "uBurstT", "uPopT", "uAwake", "uHeadA", "uHeadB", "uHeadMix", "uHeadPop", "uHue",
                  "uSingT", "uKissT", "uFast", "uZoom", "uBands0", "uBands1", "uMaskP", "uMaskFit", "uWobble", "uMouth",
-                 "uHorn", "uBurpT", "uBurpDir", "uNGarb", "uGarbBox"]
+                 "uHorn", "uGarland", "uBurpT", "uBurpDir", "uNGarb", "uGarbBox"]
         names += [f"uGarb{i}" for i in range(N_GARB)]
         return tuple(names)
 
@@ -603,7 +604,7 @@ class Controller:
             "uFast": 1.0 if now < self.salvo_until else 0.0, "uZoom": self.zoom,
             "uBands0": tuple(self.bands[0:4]), "uBands1": tuple(self.bands[4:8]),
             "uMaskP": (float(cidx), self.costume_k, min(9.0, now - self.costume_t0), 0.0),
-            "uMaskFit": fit, "uWobble": (self.wobble, self.bob, self.beat_pulse), "uMouth": self.mouth, "uHorn": self.horn,
+            "uMaskFit": fit, "uWobble": (self.wobble, self.bob, self.beat_pulse), "uMouth": self.mouth, "uHorn": self.horn, "uGarland": self.garland,
             "uBurpT": (bk - BURP_STREAM[0]) if BURP_STREAM[0] <= bk < BURP_STREAM[1] + 0.8 else -1.0,
             "uBurpDir": self.burp_dir, "uNGarb": float(len(self.candies)),
         }
@@ -622,32 +623,36 @@ class Controller:
     def overlays(self, t: float):
         now = time.monotonic()
         out = []
-        out.append(("D A S   E I N H O R N", 0.02, 0.5, 0.955, (255, 130, 210), 0.35 + 0.25 * self.awake))
+
+        def txt(text, size, x, y, color, alpha):
+            """Text mit dunklem Schatten (die Bühne ist hell); gleiche Größe, sonst laufen die Buchstaben auseinander."""
+            out.append((text, size, x + 0.0014, y - 0.0025, (70, 15, 70), alpha * 0.85))
+            out.append((text, size, x, y, color, alpha))
+
+        txt("D A S   E I N H O R N", 0.022, 0.5, 0.955, (255, 170, 225), 0.55 + 0.3 * self.awake)
         singing = now - self.sing_t0 < SING_SECONDS
         if singing and now >= self.line_t0 and self.line:
             k = now - self.line_t0
             n = min(len(self.line), int(k * 26))
             a = min(1.0, (SING_SECONDS - (now - self.sing_t0)) / 1.0)
-            out.append(("♪ " + self.line[:n], 0.028, 0.5, 0.115, (255, 235, 120), 0.95 * a))
+            txt(self.line[:n], 0.03, 0.5, 0.1, (255, 240, 130), 0.95 * a)
         if now - self.burst_t0 < 1.6 and now - self.last_drop < 1.6:
-            out.append(("K O N F E T T I !", 0.03, 0.5, 0.88, (255, 110, 200), 0.8 * (1.0 - (now - self.burst_t0) / 1.6)))
-        if self.costume >= 0:
-            out.append(("KOSTÜM: " + COSTUME_NAMES[self.costume], 0.022, 0.5, 0.9, (255, 215, 90), 0.6 + 0.3 * self.beat_pulse))
+            txt("K O N F E T T I !", 0.032, 0.5, 0.86, (255, 150, 215), 0.9 * (1.0 - (now - self.burst_t0) / 1.6))
+        elif self.costume >= 0 and now - self.costume_t0 < 5.0:
+            ck = now - self.costume_t0
+            txt("KOSTÜM:  " + COSTUME_NAMES[self.costume], 0.028, 0.5, 0.86, (255, 225, 110), min(1.0, ck * 4.0) * min(1.0, (5.0 - ck) * 1.2))
         bk = now - self.burp_t0
         if BURP_STREAM[0] - 0.2 <= bk < BURP_STREAM[1]:
-            out.append(("R E G E N B O G E N R Ü L P S E R", 0.03, 0.5, 0.88, (140, 255, 170), 0.6 + 0.4 * abs(math.sin(t * 9.0))))
+            txt("R E G E N B O G E N R Ü L P S E R", 0.032, 0.5, 0.86, (150, 255, 180), 0.6 + 0.4 * abs(math.sin(t * 9.0)))
         ak = now - self.after_t0
         if 0.0 <= ak < 2.6:
-            out.append((self.after_line, 0.026, 0.5, 0.115, (255, 255, 255), 0.9 * min(1.0, ak * 4.0) * min(1.0, (2.6 - ak) * 1.5)))
+            txt(self.after_line, 0.03, 0.5, 0.1, (255, 255, 255), min(1.0, ak * 4.0) * min(1.0, (2.6 - ak) * 1.5))
         if self.awake < 0.5:                                             # Schlaf: Zzz steigt neben dem Kopf auf
             for i in range(3):
                 k = (t * 0.25 + i / 3.0) % 1.0
-                out.append(("Z" if i == 0 else "z", 0.03 + 0.03 * k, self.frame[0] + 0.13 + 0.06 * k + 0.01 * math.sin(t * 2.0 + i),
-                            1.0 - (self.frame[1] + 0.12 + 0.22 * k), (200, 210, 255), (1.0 - self.awake) * 0.8 * math.sin(k * math.pi)))
+                out.append(("Z" if i == 0 else "z", 0.035 + 0.03 * k, self.frame[0] + 0.12 + 0.07 * k + 0.01 * math.sin(t * 2.0 + i),
+                            self.frame[1] + 0.14 + 0.22 * k, (215, 225, 255), (1.0 - self.awake) * 0.9 * math.sin(k * math.pi)))
         name = GESTURE_NAMES[self.pose] if self.awake > 0.3 else "SCHLÄFT"
-        if now < self.salvo_until:
-            name = "KANN SICH NICHT ENTSCHEIDEN:  " + name
-        else:
-            name = "STIMMUNG:  " + name
-        out.append((name, 0.02, 0.5, 0.03, (255, 200, 235), 0.35 + 0.45 * min(1.0, (now - self.pose_t0) / 0.3)))
+        name = ("KANN SICH NICHT ENTSCHEIDEN:  " if now < self.salvo_until else "STIMMUNG:  ") + name
+        txt(name, 0.02, 0.5, 0.03, (255, 215, 240), 0.5 + 0.4 * min(1.0, (now - self.pose_t0) / 0.3))
         return out

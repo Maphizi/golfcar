@@ -242,6 +242,12 @@ render_scale = 0.6
 frame = [0.5, 0.56, 0.34]  # Einhorn auf der Bühne: x, y Mitte, Breite
 mask_fit = [0.0, 0.3, 0.6] # Kostüm über dem Kopf: dx, dy, Größe (Kopf-Einheiten -1..1)
 mouth = [0.0, -0.3]        # Maul für den Regenbogenrülpser (Kopf-Einheiten)
+eyes_fit = [0.0, 0.05, 0.45]   # Brillen: dx, dy, Größe (Kopf-Einheiten)
+face_fit = [0.0, 0.0, 0.8]     # Clown, Wrestler, Astronaut: dx, dy, Größe
+horn = [0.0, 0.9]              # Horn (Kopf-Einheiten): bleibt gold, Ursprung des Glitzers
+balloons = [0.17, 0.83, 0.2, 0.05]  # Spektrum-Ballons: x links, x rechts, y, Grundgröße
+garland = [0.9, 0.05]          # Lichterkette: Höhe, Durchhang ([0, 0] = aus, wenn das Bild eine eigene hat)
+auto_event = [20, 40]          # s zwischen den Einlagen
 
 [scenes.candyslots]
 shader = "slots"

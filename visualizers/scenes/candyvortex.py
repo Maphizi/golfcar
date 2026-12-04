@@ -56,9 +56,9 @@ SHOCK_BASS = 0.72                     # Bass-Schwelle für die Puffwelle
 SHOCK_RISE = 0.22                     # ... und Mindestanstieg gegenüber dem geglätteten Bass
 HUE_STEP = 0.4                        # Farbschritt alle 8 Beats (Bogenmaß)
 HALL_SECONDS = 7.0                    # umgefärbte Halle nach dem Drop klingt ab
-FILL_START = 0.62                     # Füllstand der Schüssel (1 = bis zum Rand)
-FILL_MIN = 0.45
-FILL_MAX = 1.22                       # voll: die Maschine spuckt von selbst aus
+FILL_START = 0.9                     # Füllstand der Schüssel (1 = bis zum Rand)
+FILL_MIN = 0.62
+FILL_MAX = 1.35                       # voll: die Maschine spuckt von selbst aus
 FILL_PER_OBJECT = 0.1
 FILL_PER_SWARM = 0.12
 NAMES = ["GUMMIBÄR", "DONUT", "LOLLI", "CUPCAKE", "ZUCKERSTANGE", "SCHOKOLADE", "EISWAFFEL", "MACARON",

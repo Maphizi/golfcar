@@ -33,7 +33,7 @@ from visualizers.engine import blobs, images
 from launcher import wled
 
 log = logging.getLogger("cloudmeadow")
-ASSETS = Path(__file__).resolve().parents[2] / "assets" / "rainbow"
+ASSETS = Path(os.environ.get("KITT_MEADOW_ASSETS", "") or Path(__file__).resolve().parents[2] / "assets" / "rainbow")   # Umgebungsvariable nur für Tests
 DAY_FILES = ["dawn", "day", "sunset", "night"]
 DAY_NAMES = ["MORGEN", "TAG", "ABEND", "NACHT"]
 DAY_LED = ["cloudmeadow_dawn", "cloudmeadow_day", "cloudmeadow_sunset", "cloudmeadow_night"]
@@ -158,7 +158,9 @@ class Controller:
             self.cycle = DEMO_CYCLE
         rb = [float(v) for v in scene_cfg.get("rainbow", [0.5, self.horizon - 0.12, 0.5])][:3]
         self.rainbow_geo = (rb[0], rb[1], rb[2])                                       # Mitte x, y und Radius (Bildhöhen)
-        self.sun = tuple(float(v) for v in scene_cfg.get("sun", [0.3, 1.12]))[:2]      # von dort kommen die Sonnenstrahlen
+        # Sonne je Tageszeit (Morgen tief links, Tag über dem Bild, Abend tief rechts): von dort kommen die Strahlen
+        suns = scene_cfg.get("suns", [[0.12, self.horizon + 0.04], [0.3, 1.12], [0.88, self.horizon + 0.04]])
+        self.suns = [tuple(float(v) for v in suns[i])[:2] if i < len(suns) else (0.3, 1.12) for i in range(3)]
         self.moon = tuple(float(v) for v in scene_cfg.get("moon", [0.82, 0.82]))[:2]   # Mond im Nachtbild (Schein)
         self.sheep_y = float(scene_cfg.get("sheep_y", min(self.horizon - 0.07, max(self.blanket_top + 0.04, self.horizon - 0.15))))
         self.sheep_right = bool(scene_cfg.get("sheep_right", True))                    # schaut das Schaf im Bogen nach rechts?
@@ -226,7 +228,7 @@ class Controller:
         self.shoot_at = now + self.rng.uniform(*SHOOT_EVERY) * 0.5
         self.unicorn_t0 = -100.0
         self.unicorn_y = (0.72, 0.1)
-        self.unicorn_at = now + self.rng.uniform(*UNICORN_EVERY) * (0.08 if demo else 0.5)
+        self.unicorn_at = now + self.rng.uniform(*UNICORN_EVERY) * (1.0 if demo else 0.5)   # Demo: nur über die Demo-Folge
         self.bow2_t0 = -100.0
         self.burst_t0 = -100.0
         self.label = ""
@@ -369,9 +371,10 @@ class Controller:
         return out
 
     def led_state(self) -> dict:
-        """Für das LED-Programm "rainbow" (launcher/ledstream.py): sehr ruhig, nachts dunkler."""
+        """Für das LED-Programm "candy" (launcher/ledstream.py, SCENE_BASE): sehr ruhig, nachts dunkler. Kein "program"
+        im Zustand, sonst überstimmt er das Grundprogramm der Szene."""
         night = self._weights()[3][3]
-        return {"program": "rainbow", "flow": self.flow, "sat": 1.0, "level": 1.0 - 0.55 * night,
+        return {"flow": self.flow, "sat": 1.0, "level": 1.0 - 0.55 * night,
                 "sparkle": min(1.0, self.high_s * (0.4 + 0.6 * night)), "burst_t0": self.burst_t0, "night": night,
                 "day": self.day % 4.0, "rainbow": min(1.0, self.bow)}
 
@@ -433,7 +436,7 @@ class Controller:
                 self.day_shown_t0 = now
                 log.info("Tageszeit: %s", DAY_NAMES[dom])
         # ---- Regenbogen: Stärke und Breite mit der Energie, nachts ein blasser Mondbogen
-        bow_target = (0.14 + 0.75 * min(1.0, self.energy_slow * 1.6) * live + 0.6 * self.glow) * (1.0 - 0.6 * night)
+        bow_target = (0.14 + 0.75 * min(1.0, self.energy_slow * 1.6) * live + 0.6 * self.glow) * (1.0 - 0.7 * night)
         self.bow += (bow_target - self.bow) * min(1.0, dt / 2.5)
         # ---- Wind: Knüppel, Böen von selbst, sonst ein Hauch
         if now >= self.wind_until:
@@ -579,7 +582,7 @@ class Controller:
             if not -0.12 < self.sheep_x < 1.12:
                 self.sheep_t0 = None
             else:
-                squash = 0.05 if cell == CELL_SHEEP else 0.055
+                squash = 0.058 if cell == CELL_SHEEP else 0.062
                 spr[SL_SHEEP] = (self.sheep_x, self.sheep_y + squash + hop_y, float(cell), squash)
                 par[SL_SHEEP] = (tilt, self.sheep_dir * (1.0 if self.sheep_right else -1.0), 1.0, 0.0)
         # ---- Nacht: Sternschnuppen, selten das Einhorn
@@ -615,6 +618,8 @@ class Controller:
                 m = s[3] * 1.5
                 box = [min(box[0], s[0] - m), min(box[1], s[1] - m), max(box[2], s[0] + m), max(box[3], s[1] + m)]
         amb = tuple(sum(w[i] * AMBIENT[i][c] for i in range(4)) for c in range(3))
+        wd = max(1e-3, w[0] + w[1] + w[2])
+        sun = tuple(sum(w[i] * self.suns[i][c] for i in range(3)) / wd for c in range(2))   # die Sonne wandert mit der Tageszeit
         ccol = tuple(sum(w[i] * CLOUD_COL[i][c] for i in range(4)) for c in range(3))
         size = lambda a: (float(a.shape[1]), float(a.shape[0])) if a is not None else (1.0, 1.0)
         out = {
@@ -624,7 +629,7 @@ class Controller:
             "uEnergy": self.energy, "uLive": self.live_s, "uBeatPulse": self.beat_pulse,
             "uBow": (self.bow, 0.05 + 0.055 * min(1.0, self.energy_slow * 1.6) + 0.02 * self.glow),
             "uBowGeo": self.rainbow_geo, "uBow2": bow2, "uWind": self.wind, "uCloudT": self.cloud_t % 1000.0,
-            "uSwayT": self.sway_t % 1000.0, "uSun": self.sun, "uMoon": self.moon, "uLook": self.look, "uShoot": shoot,
+            "uSwayT": self.sway_t % 1000.0, "uSun": sun, "uMoon": self.moon, "uLook": self.look, "uShoot": shoot,
             "uUni": uni, "uUniP": (self.unicorn_y[0], self.unicorn_y[1], ut if 0.0 <= ut < UNICORN_SECONDS else -1.0, UNICORN_SECONDS),
             "uSprBox": tuple(box), "uGlow": self.glow,
         }
@@ -641,10 +646,10 @@ class Controller:
         dt_ = now - self.day_shown_t0
         if dt_ < 5.0:
             a = min(1.0, dt_ / 1.5) * min(1.0, (5.0 - dt_) / 2.0)
-            out.append((DAY_NAMES[self.day_led], 0.05, 0.5, 0.86, (255, 245, 230), 0.7 * a))
+            out.append((DAY_NAMES[self.day_led], 0.05, 0.5, 0.8, (255, 245, 230), 0.7 * a))
         out.append(("W O L K E N W I E S E", 0.02, 0.5, 0.955, (255, 240, 250), 0.35))
         lt = now - self.label_t0
         if lt < 3.0:
             a = min(1.0, lt / 0.5) * min(1.0, (3.0 - lt) / 1.2)
-            out.append((self.label, 0.026, 0.5, 0.06, (255, 235, 245), 0.7 * a))
+            out.append((self.label, 0.026, 0.5, 0.905, (255, 235, 245), 0.7 * a))
         return out
