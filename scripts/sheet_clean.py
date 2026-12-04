@@ -18,6 +18,14 @@ line: einzelne waagerechte Störzeilen in einem Vollbild (Naht des Generators) a
 objects: Bogen mit falschem Raster (z. B. 7 Spalten statt 8, Teile zwischen den Reihen): Linien löschen, die
 SPALTEN x REIHEN größten Objekte suchen und in Lesereihenfolge in ein sauberes Raster setzen.
 retile: gesäuberten Bogen SPALTEN x REIHEN zellenweise in ein anderes Raster umsetzen (die ersten Zellen, z. B. 5x2 -> 8x1).
+
+    .venv/bin/python scripts/sheet_clean.py pick EIN.png AUS.png SPALTEN REIHEN LISTE [MINFLÄCHE] [NAH] [KERN] [c|b]
+pick: wie objects, aber die Auswahl bestimmt LISTE: alle Objekte ab MINFLÄCHE (Standard 900 Pixel) werden gesucht, nach
+Reihen (Lücken in der Höhe) und darin von links nach rechts nummeriert und ausgegeben; LISTE = "all" oder Nummern mit
+Komma in der Reihenfolge der Zielzellen (doppelt erlaubt, "-" = leere Zelle). NAH (Standard 0) = Teile, die höchstens so
+viele Pixel neben einem größeren Objekt liegen, gehören dazu (Dampf über der Kanne, Briefe über dem Schlitten).
+KERN (Standard 26) = Helligkeit, ab der ein Pixel zum Kern eines Objekts zählt: höher (z. B. 90) trennt Objekte, deren
+Leuchthöfe sich berühren; der Hof geht an den nächsten Kern. c|b = in der Zelle mittig (Standard) oder unten bündig.
 """
 from __future__ import annotations
 
@@ -148,6 +156,71 @@ def objects(src: str, dst: str, cols: int, rows: int) -> None:
     print(f"Objekte {dst}: {cols}x{rows} à {cw}x{ch}")
 
 
+def _long_lines(a: np.ndarray, min_len: int = 120) -> None:
+    """Rasterlinien, die nicht durchlaufen (je Reihe andere Spalten): dünne, lange, gerade Stücke löschen."""
+    m = a.max(axis=2) > 14
+    thin = m & ~ndimage.binary_opening(m, structure=np.ones((7, 7), dtype=bool))
+    vert = ndimage.binary_opening(thin, structure=np.ones((min_len, 1), dtype=bool))
+    horiz = ndimage.binary_opening(thin, structure=np.ones((1, min_len), dtype=bool))
+    a[ndimage.binary_dilation(vert | horiz, structure=np.ones((3, 3), dtype=bool), iterations=2) & thin] = 0
+
+
+def pick(src: str, dst: str, cols: int, rows: int, want: str, min_area: int = 900, near: int = 0, core_thr: int = 26,
+         align: str = "c") -> None:
+    a = _load(src)
+    _black_level(a)
+    for _ in range(2):
+        _thin_lines(a)
+    _long_lines(a)
+    lum = a.max(axis=2)
+    m = ndimage.binary_closing(lum > 26, iterations=2)
+    core = ndimage.binary_closing(lum > core_thr, iterations=2) if core_thr > 26 else m
+    grow = ndimage.binary_dilation(core, iterations=near) if near > 0 else core     # nahe Teile hängen am Objekt
+    clab, n = ndimage.label(grow)
+    if core_thr > 26:                                    # Leuchthöfe: jedes helle Pixel gehört zum nächsten Kern
+        dist, (iy, ix) = ndimage.distance_transform_edt(clab == 0, return_indices=True)
+        lab = np.where(m & (dist <= 40), clab[iy, ix], 0)
+    else:
+        lab = np.where(m, clab, 0)
+    sls = ndimage.find_objects(lab)
+    area = ndimage.sum(m, lab, index=np.arange(1, n + 1))
+    objs = [i for i in range(n) if sls[i] is not None and area[i] >= min_area]
+    objs.sort(key=lambda i: (sls[i][0].start + sls[i][0].stop) / 2)
+    hs = sorted(sls[i][0].stop - sls[i][0].start for i in objs)
+    med = hs[len(hs) // 2] if hs else 1
+    lines: list[list[int]] = []
+    for i in objs:                                       # Reihen: neue Reihe, wenn die Mitte deutlich tiefer liegt
+        cy = (sls[i][0].start + sls[i][0].stop) / 2
+        if lines and cy - np.mean([(sls[k][0].start + sls[k][0].stop) / 2 for k in lines[-1]]) < 0.5 * med:
+            lines[-1].append(i)
+        else:
+            lines.append([i])
+    order = []
+    for ln in lines:
+        order += sorted(ln, key=lambda i: sls[i][1].start)
+    print(f"{src}: {len(order)} Objekte in Reihen zu {[len(ln) for ln in lines]}")
+    if want == "all":
+        sel = list(range(len(order)))
+    else:
+        sel = [None if v.strip() == "-" else int(v) for v in want.split(",")]
+    used = [order[k] for k in sel if k is not None]
+    cw = max(sls[i][1].stop - sls[i][1].start for i in used) + 16
+    ch = max(sls[i][0].stop - sls[i][0].start for i in used) + 16
+    out = np.zeros((rows * ch, cols * cw, 3), dtype=np.uint8)
+    for k, idx in enumerate(sel[:cols * rows]):
+        if idx is None:
+            continue
+        i = order[idx]
+        sl = sls[i]
+        box = a[sl].copy()
+        box[ndimage.binary_dilation(lab[sl] == i + 1, iterations=3 if core_thr > 26 else 6) == 0] = 0
+        oy = k // cols * ch + ((ch - box.shape[0]) - 8 if align == "b" else (ch - box.shape[0]) // 2)
+        ox = k % cols * cw + (cw - box.shape[1]) // 2
+        out[oy:oy + box.shape[0], ox:ox + box.shape[1]] = box
+    _save(dst, out)
+    print(f"Auswahl {dst}: {cols}x{rows} à {cw}x{ch}")
+
+
 def retile(src: str, dst: str, cols: int, rows: int, ocols: int, orows: int) -> None:
     a = _load(src)
     H, W = a.shape[:2]
@@ -238,6 +311,10 @@ def main() -> int:
         line(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "objects":
         objects(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
+    elif sys.argv[1] == "pick":
+        pick(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), sys.argv[6],
+             int(sys.argv[7]) if len(sys.argv) > 7 else 900, int(sys.argv[8]) if len(sys.argv) > 8 else 0,
+             int(sys.argv[9]) if len(sys.argv) > 9 else 26, sys.argv[10] if len(sys.argv) > 10 else "c")
     elif sys.argv[1] == "retile":
         retile(sys.argv[2], sys.argv[3], *[int(v) for v in sys.argv[4:8]])
     else:

@@ -114,7 +114,7 @@ void puff(inout vec3 col, vec4 pf, vec2 uv, float aspect) {
     col = mix(col, vec3(0.93, 0.94, 0.97) * max(uAmb, vec3(0.5)), a);
 }
 // Crew-Figur: s = (x, Fuß y, Zelle, Zellenhöhe), p = (Neigung, Spiegel, Deckkraft, Hüpfhöhe)
-void crewSpr(inout vec3 col, vec4 s, vec4 p, vec2 uv, float aspect) {
+void crewSpr(inout vec3 col, inout float cov, vec4 s, vec4 p, vec2 uv, float aspect) {
     if (s.w <= 0.0 || p.z <= 0.0) return;
     vec2 g = (uv - s.xy) * vec2(aspect, 1.0) / s.w;                         // Fuß = Ursprung, Zellenhöhe = 1
     if (abs(g.x) >= 0.8 || g.y <= -0.14 || g.y >= 1.2 + p.w / s.w) return;
@@ -130,6 +130,7 @@ void crewSpr(inout vec3 col, vec4 s, vec4 p, vec2 uv, float aspect) {
     vec2 lo = vec2(ci, uCrewRows - 1.0 - ri) * cell;
     vec4 t = bilin(uCrewTex, lo + c * cell, uCrewSize, lo, lo + cell - 1.0);
     col = mix(col, t.rgb * uAmb, t.a * p.z);
+    cov = max(cov, t.a * p.z);
 }
 // Schneeflocken einer Tiefenebene: q in Bildhöhen, sc = Zellen je Bildhöhe, sp = Tempo, sd = Seed
 float snow(vec2 q, float sc, float sp, float sd) {
@@ -291,13 +292,14 @@ void main() {
         }
     }
 
+    float crewCov = 0.0;
     // ---- die Crew auf dem Sofa
     if (uv.x > uCrewBox.x && uv.x < uCrewBox.z && uv.y > uCrewBox.y && uv.y < uCrewBox.w) {
-        crewSpr(col, uC0, uCP0, uv, aspect); crewSpr(col, uC1, uCP1, uv, aspect); crewSpr(col, uC2, uCP2, uv, aspect);
+        crewSpr(col, crewCov, uC0, uCP0, uv, aspect); crewSpr(col, crewCov, uC1, uCP1, uv, aspect); crewSpr(col, crewCov, uC2, uCP2, uv, aspect);
     }
 
     // ---- Raumlicht: Feuerschein (flackert, nahe am Kamin stärker, draußen vor dem Fenster nicht) und der Schein des Baums
-    float roomM = 1.0 - 0.9 * glass;
+    float roomM = 1.0 - 0.9 * glass * (1.0 - crewCov);   // wer vor dem Fenster sitzt, ist im Zimmer und bekommt dessen Licht
     vec2 fd = (uv - vec2(uFire.x, uFire.y + 0.45 * uFire.w)) * vec2(aspect, 1.0);
     float flick = 0.84 + 0.16 * noise(vec2(t * 6.5, uSeed)) + 0.05 * sin(t * 13.0 + 2.0 * sin(t * 3.1));
     float fireK = (0.2 + 0.8 * lvl + 0.3 * flare + 0.5 * uGlow) * flick * uLight.x;

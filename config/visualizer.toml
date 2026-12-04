@@ -290,7 +290,7 @@ thief_y = 0.07             # Fußpunkt des Farbdiebs
 funnel_up = [0.45, 0.93]   # Trichter des Staubsaugers in Zelle 3 (x -1..1, y 0..1 der Zelle), am echten Bogen einmessen
 funnel_front = [0.0, 0.55] # Trichter in Zelle 4
 hero_y = 0.2               # Fußlinie des Einhorns (ENTER)
-crew_spots = [[0.34, 0.08], [0.5, 0.1], [0.66, 0.08]]  # Dorfbewohner (Crew): x, Fußlinie
+crew_spots = [[0.25, 0.09], [0.43, 0.15], [0.73, 0.1]]  # Dorfbewohner (Crew): x, Fußlinie
 crew_size = 0.34           # Höhe der Dorfbewohner in Bildhöhen
 poster_spots = [[0.2, 0.6], [0.8, 0.56]]  # Vermisstenzettel: x, y Mitte
 poster_size = 0.3          # Höhe der Zettel in Bildhöhen
@@ -307,19 +307,21 @@ realm_every = [70, 120]    # s Fahrt zwischen zwei Winterreichen (Schneewolken-T
 auto_start = 4             # s bis das Gespann von selbst losfährt
 restart_after = 20         # s Pause nach dem Anhalten
 rider_cells = 4            # 1 = nur die Zelle "geradeaus" von sleigh_rider.png benutzen
-rider_size = 0.8           # Zellenhöhe des Gespanns in Bildhöhen
-nose = [0.37, 0.43]        # rote Nase des Leittiers in der Zelle (x, y von unten, 0..1)
+rider_size = 0.62          # Zellenhöhe des Gespanns in Bildhöhen (0.8 verdeckt die halbe Bahn)
+nose = [[0.42, 0.84], [0.273, 0.75], [0.29, 0.749], [0.51, 0.63]]   # rote Nase des Leittiers je Zelle (x, y von unten, 0..1), am Bild gemessen
 nose_size = 0.045          # Radius des Scheins in Zellenbreiten
-krampus_eyes = [0.5, 0.8, 0.045]   # Augen des Krampus in seiner Zelle: x Mitte, y, halber Abstand
-krampus_size = 3.0         # Höhe des Krampus am Bahnrand in Welteinheiten (Kamera = 1)
+krampus_eyes = [0.52, 0.72, 0.03]   # Augen des Krampus in seiner Zelle: x Mitte, y, halber Abstand
+krampus_size = 3.6         # Höhe des Krampus am Bahnrand in Welteinheiten (Kamera = 1)
 
 [scenes.bowle]
 shader = "bowle"
 controller = "bowle"       # Feuerzangenbowle (Weihnachts-Taste 3)
 render_scale = 0.6
-center = [0.5, 0.5]        # Mitte des Kessels im Bild (x, y von unten)
-radius = 0.29              # Innenrand des Kessels, waagerecht, in Bildhöhen
-squash = 0.92              # Höhe/Breite der Kessel-Ellipse
+# Das Bild des Bots zeigt den Kessel von der Seite (Rand x 0.38..0.63, oben y 0.55): die Öffnung wird als geneigte
+# Ellipse darübergelegt. Kommt das Bild von oben (Nachbestellung), center/radius/squash neu messen.
+center = [0.505, 0.43]     # Mitte des Kessels im Bild (x, y von unten)
+radius = 0.235             # Innenrand des Kessels, waagerecht, in Bildhöhen
+squash = 0.56              # Höhe/Breite der Kessel-Ellipse
 rim = 0.115                # Breite des Kupferrands in Kesselradien
 depth = 0.3                # wie weit ein leerer Kessel die Oberfläche nach unten rückt
 tong = [0.4, 0.4]          # Feuerzange: Höhe im Kessel, halbe Zuckerhutlänge
@@ -333,20 +335,24 @@ variant_every = [30, 60]   # Sortenwechsel Glühwein / Kinderpunsch / Eierpunsch
 shader = "santa"
 controller = "santa"       # Der Weihnachtsmann (Weihnachts-Taste 4)
 render_scale = 0.6
-frame = [0.5, 0.47, 0.34]  # Weihnachtsmann im Sessel: x, y Mitte, Breite
-mouth = [0.0, -0.22]       # Mund in Kopf-Einheiten (Schwall, HO HO HO, Küsschen)
-nose = [0.0, 0.0]          # Nasenspitze, glüht mit der Energie
-glasses = [0.0, 0.15, 0.17, 0.1]   # Brille: x, y Mitte, halber Glasabstand, Glasradius
-pompom = [0.62, 0.3, 0.2]  # Bommel der Mütze: x, y, Radius des Bereichs, der schwingt
+# Lagen am Bild des Bots eingemessen (04.12.): Sessel Mitte x 0.511, Lehne oben y 0.59, Sitz y 0.35
+frame = [0.511, 0.52, 0.29]  # Weihnachtsmann im Sessel: x, y Mitte, Breite
+mouth = [0.0, -0.3]        # Mund in Kopf-Einheiten (Schwall, HO HO HO, Küsschen)
+nose = [0.0, 0.05]         # Nasenspitze, glüht mit der Energie
+glasses = [0.0, 0.2, 0.2, 0.12]   # Brille: x, y Mitte, halber Glasabstand, Glasradius
+pompom = [0.84, -0.08, 0.17]  # Bommel der Mütze: x, y, Radius des Bereichs, der schwingt (in den meisten Gesten rechts)
 book = [0.0, -0.74, 0.5]   # goldenes Buch vor der Brust: x, y, halbe Breite
-mask_fit = [0.0, 0.55, 0.45]   # Hut oben auf seiner Mütze: dx, dy, Größe (Kopf-Einheiten)
-eyes_fit = [0.0, 0.14, 0.4]    # Brillen-Kostüme
-nose_fit = [0.0, -0.02, 0.24]  # Clownsnase
-face_fit = [0.0, 0.05, 0.62]   # Maske über dem ganzen Gesicht
-crew_fit = [0.0, 0.08, 0.36]   # Crew-Gesicht: dx, dy, halbe Breite (Oval zwischen Mützenrand und Bart)
+mask_fit = [0.0, 0.76, 0.58]    # Hut oben auf seiner Mütze: dx, dy, Größe (Kopf-Einheiten)
+eyes_fit = [0.0, 0.2, 0.44]    # Brillen-Kostüme
+nose_fit = [0.0, 0.03, 0.26]   # Clownsnase
+face_fit = [0.0, 0.1, 0.6]     # Maske über dem ganzen Gesicht
+crew_fit = [0.0, 0.2, 0.42]   # Crew-Gesicht: dx, dy, halbe Breite (Oval zwischen Mützenrand und Bart)
 baubles = [0.06, 0.94, 0.2, 0.034]   # acht Kugeln: x erste, x letzte, Fadenlänge, Grundradius
 bauble_gap = 0.42          # freie Bildmitte (Breite), dort hängt keine Kugel
-candle_wax = true          # false = nur der Kerzenschein, die Kerze steht schon im Bild
+garland = [0.86, 0.04, 0.0]   # das Bild hat schon eine Girlande mit Lichtern: nicht zeichnen
+candles = [0.257, 0.5, 0.277, 0.49, 0.829, 0.2, 0.802, 0.16]   # die Kerzen im Bild (Docht): links vom Sessel, rechts vorn
+candle_wax = false         # nur der Kerzenschein, die Kerzen stehen schon im Bild
+fire = [0.095, 0.36, 0.55] # Kaminglimmen: x, y, Reichweite
 
 [scenes.xmasslots]
 shader = "slots"
@@ -359,18 +365,19 @@ shader = "fireside"
 controller = "fireside"    # Kaminzimmer (Weihnachts-Taste 6)
 render_scale = 0.6
 cycle_minutes = 3.0        # Minuten je Lichtstimmung (Nachmittag, Dämmerung, Heiligabend, Nacht)
-fire = [0.169, 0.211, 0.1375, 0.245]     # Kaminöffnung: Mitte x, Unterkante y, Breite, Höhe (Bildbreiten/-höhen, y von unten)
-window = [0.381, 0.478, 0.619, 0.811]    # Fenster: x0, y0, x1, y1
-window_grid = [1, 1, 0.0]                # Scheiben quer, hoch, Sprossenbreite
-tree = [0.794, 0.856, 0.211, 0.119]      # Baum: Spitze x, y; Fuß y; halbe Breite am Fuß
-sofa = [0.5, 0.15, 0.4125]               # Sofa: Mitte x, Sitzlinie y, Breite
-front = [0.294, 0.089, 0.706, 0.278]     # Vordergrund (Sofa) verdeckt Figuren am Boden; [] = nichts
-track = [0.794, 0.18, 0.16, 0.045]       # Gleis der Eisenbahn: Mitte x, y, Radius x, Radius y
+# Lagen an den Bildern des Bots eingemessen (04.12., KITT_FIRESIDE_CAL=1 zeichnet sie ein)
+fire = [0.169, 0.215, 0.135, 0.24]       # Kaminöffnung: Mitte x, Unterkante y, Breite, Höhe (Bildbreiten/-höhen, y von unten)
+window = [0.35, 0.403, 0.715, 0.833]     # Fenster: x0, y0, x1, y1
+window_grid = [6, 3, 0.012]              # Scheiben quer, hoch, Sprossenbreite
+tree = [0.85, 0.87, 0.167, 0.117]        # Baum: Spitze x, y; Fuß y; halbe Breite am Fuß
+sofa = [0.508, 0.225, 0.39]              # Sofa: Mitte x, Sitzlinie y, Breite
+front = [0.31, 0.1, 0.705, 0.24]         # Vordergrund (Sofa) verdeckt Figuren am Boden; [] = nichts
+track = [0.85, 0.125, 0.135, 0.04]       # Gleis der Eisenbahn: Mitte x, y, Radius x, Radius y
 cat = [0.13, 0.105, 0.05]                # Katzenplatz vor dem Kamin: x, Fußlinie, halbe Höhe
 cat_tree = [0.745, 0.08, 0.045]          # Katzenplatz am Baum
-gifts = [0.705, 0.165, 0.885, 0.2]       # Geschenke: x0, Fußlinie vorn, x1, Fußlinie hinten
+gifts = [0.75, 0.085, 0.97, 0.14]        # Geschenke: x0, Fußlinie vorn, x1, Fußlinie hinten
 plate = [0.262, 0.125, 0.036]            # Plätzchenteller: x, Fußlinie, halbe Höhe
-candles = []                             # Kerzen im Bild: [[x, y], ...] (bis 6), flackern mit
+candles = [[0.061, 0.919], [0.096, 0.897], [0.086, 0.708], [0.246, 0.685], [0.277, 0.272], [0.723, 0.4]]   # Kerzen im Bild (Docht), flackern mit
 crew_size = 0.36                         # Zellenhöhe einer Figur auf dem Sofa in Bildhöhen
 crew_seats = [[-0.29, 0.0, 1.0], [0.02, 0.012, 1.0], [0.31, 0.0, 0.96]]   # dx (Sofabreiten), dy, Größe
 train_right = true                       # Lok schaut im Bogen nach rechts
@@ -380,21 +387,22 @@ guests_right = true                      # Rotkehlchen und Schlitten schauen im 
 shader = "krampus"
 controller = "krampus"     # Krampusnacht (Weihnachts-Taste 7)
 render_scale = 0.6
-candle = [0.5, 0.3]        # Fuß der einen Kerze der Stillen Nacht (x, y von unten)
+# Lagen am Bild des Bots eingemessen (04.12.)
+candle = [0.57, 0.17]      # Fuß der einen Kerze der Stillen Nacht (x, y von unten)
 candle_size = 0.17         # ihre Höhe samt Flamme in Bildhöhen
 candles_y = 0.865          # Fußlinie der sieben Kerzen oben
 candles_size = 0.105
-tower = [0.62, 0.74]       # Glockenstube des Kirchturms
+tower = [0.658, 0.76]      # Glockenstube des Kirchturms
 garlands = [[-0.02, 0.71, 0.52, 0.63, 0.07], [0.48, 0.63, 1.02, 0.72, 0.07], [0.1, 0.5, 0.9, 0.52, 0.055]]   # Lichterketten: x0, y0, x1, y1, Durchhang
 fig_size = 0.6             # Höhe des Krampus in Bildhöhen
 fig_y = 0.06               # sein Fußpunkt
-basket_up = [-0.5, 0.62]   # Korb in Zelle 3 (x -1..1, y 0..1 der Zelle)
-basket_point = [-0.5, 0.6] # Korb in Zelle 4
-mouth = [0.12, 0.8]        # Maul (Atemwolke)
+basket_up = [0.25, 0.72]    # Korb in Zelle 3 (x -1..1, y 0..1 der Zelle)
+basket_point = [-0.4, 0.72] # Korb in Zelle 4
+mouth = [0.04, 0.68]       # Maul (Atemwolke)
 run_right = true           # Zelle 7 rennt nach rechts
 sleigh_y = 0.55            # Flughöhe des Schlittens
 sleigh_size = 0.3
-crew_spots = [[0.34, 0.08], [0.5, 0.1], [0.66, 0.08]]   # Dorfbewohner: x, Fußlinie
+crew_spots = [[0.25, 0.09], [0.43, 0.15], [0.73, 0.1]]   # Dorfbewohner: x, Fußlinie
 crew_size = 0.34
 list_spots = [[0.2, 0.6], [0.8, 0.56]]                  # Zettel "Die Liste des Krampus"
 list_size = 0.3

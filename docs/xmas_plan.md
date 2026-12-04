@@ -372,3 +372,33 @@ pushen. Füße ganz im Bild, die Figuren berühren sich nicht, reines Schwarz da
 freistellen, nichts zuschneiden, nichts installieren.
 
 Vor dem Committen `git pull --no-rebase origin claude/new-session-3cbx1m`, dann auf denselben Branch pushen.
+
+## Runde 1b: Nachbestellung (04.12., nach der Durchsicht der 35 Bilder)
+
+Was der Bot geliefert hat, ist eingebaut (`scripts/xmas_assets.sh`). Vier Dinge fehlen oder passen nicht:
+
+| Bild | Befund | Zwischenlösung im Repo |
+|---|---|---|
+| `taxi_driver` | war eine Kopie des Regenbogen-Fahrers (gleiche Datei) | Weihnachtsmann aus dem Kopfbogen vor der Werkstatt, stark vergrößert und weich |
+| `taxi_sprites` | war eine Kopie des Regenbogen-Bogens | Gebäck + Schätze aus den eigenen Bögen (bleibt so, kein neues Bild nötig) |
+| `bowle_scene` | schönes Bild, aber der Kessel ist von der Seite gemalt; die Szene schaut in den Kessel hinein | Öffnung als geneigte Ellipse über dem Rand, klein |
+| `hero_sleigh` | acht kleine Szenen mit Dorf statt Figuren auf Schwarz | Gespanne nach Farbe herausgelöst, Hausfenster kleben teils daran |
+
+**taxi_driver** (Bildbearbeitung des Fahrerfotos, quadratisch, Prompt wie oben unter "Taxistand")
+
+**bowle_scene** (neu, Blick von oben)
+```
+STYLE Bird's-eye view: the camera looks almost straight down into a gigantic round copper cauldron at a Christmas market at night. The opening of the cauldron is a nearly perfect circle exactly in the center of the image, its diameter is about 60 percent of the image height. The cauldron is EMPTY: inside only dark hammered copper, softly glowing red at the bottom, a wide polished copper rim all around. Under the rim a ring of fire pit stones with glowing embers peeks out. Around it snow-covered cobblestones, firewood, a wooden ladle lying next to the cauldron, sacks, barrels, and at the edges of the image the striped roofs of market stalls with garlands of round warm light bulbs and fir branches, lanterns. No people, no steam, nothing inside the cauldron, 16:9
+```
+**hero_sleigh** (neu, auf Schwarz)
+```
+STYLE Sprite sheet, exactly 4 columns and 2 rows, 8 cells of identical size, PURE BLACK background, no scenery, no snow, no sky, no moon, no houses, no lines between the cells. Every cell shows the SAME thing seen exactly from the side, flying to the right, same scale and same position: Santa's red and gold sleigh with a big green sack of gifts and Santa holding the reins, pulled by two reindeer in a row, the front reindeer has a glowing red nose. The eight cells are the eight phases of one gallop cycle of the reindeer legs, nothing else changes
+```
+
+### Anweisung an den Bot (Runde 1b + Runde 2)
+
+Drei Bilder neu erzeugen und unter `assets/xmas/raw/` ablegen: `taxi_driver.png` (aus dem Fahrerfoto, NICHT die Datei aus
+`assets/rainbow/raw/` kopieren), `bowle_scene.png` (Prompt oben, ersetzt das vorhandene), `hero_sleigh.png` (Prompt oben,
+ersetzt das vorhandene). Dazu die fünf Bilder der Runde 2 (`crew_1_body.png` bis `crew_5_body.png`, siehe oben).
+`STYLE` jedem Prompt voranstellen. Nichts freistellen, nichts zuschneiden, nichts installieren. Vor dem Committen
+`git pull --no-rebase origin claude/new-session-3cbx1m`, dann auf denselben Branch pushen.

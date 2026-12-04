@@ -699,9 +699,23 @@ Regenbogen-Szene auf (gleiche Bildformate), ist aber eine eigene Datei mit eigen
 "assets/taxi/xmas/driver.png"`: am Taxistand erst wählbar, wenn das Fahrerbild da ist; über `KITT_THEME=xmas` / `kittctl <modus>`
 läuft es schon. Testbilder ohne Bot: `scripts/xmas_placeholders.py` (nutzt `rainbow_placeholders.py`, NICHT committen;
 `assets/xmas/*.png` und `assets/slots/xmas_*.png` stehen lokal in `.git/info/exclude`, echte Bilder mit `git add -f`).
-Stand 04.12.: alle sechs Modi sind fertig und laufen im Container mit Platzhaltern (jede Szene und jedes Testereignis einmal
-durchgespielt, ohne Fehler); die Bilder des Bots stehen noch aus, alle Lagen in `visualizer.toml` sind daran noch einzumessen.
-Auf dem Pi ist noch nichts davon gelaufen.
+Stand 04.12. abends: die 35 Bilder der Runde 1 sind vom Bot da (`assets/xmas/raw/`), die Atlanten, der Taxi-Bildsatz und die
+Casino-Bögen sind im Repo, alle Lagen in `visualizer.toml` sind an den echten Bildern eingemessen; das Thema steht damit am
+Taxistand zur Wahl. Im Container jede Szene mit Testereignissen durchgespielt, ohne Fehler. Auf dem Pi ist noch nichts davon
+gelaufen. Der Bot hielt die Vorgaben oft nicht ein (anderes Raster, Hintergrund nicht schwarz); `scripts/xmas_assets.sh`
+bereitet solche Bögen vor dem Schneiden auf: `scripts/xmas_clean.py` (`rider` Gespann vor Nachtblau, `flyers` blaue Kästen auf
+Weiß, `costumes` Teile auf Weiß mit Kerze/Schnee, öffnet auch das Loch im Heiligenschein, `santa` Lichter hinter den Köpfen,
+`bits` 8x4 mit Kästen -> 8x2, `things` Rentier aus dem Fensterrahmen + Schlitten-Silhouette, `hero` Gespanne aus acht kleinen
+Szenen, `badge` scharfes Abzeichen vor unscharfem Zimmer, `black` Rechteck schwärzen = zwei verwachsene Objekte trennen,
+`stack`, `driver`) und `scripts/sheet_clean.py pick EIN AUS SPALTEN REIHEN LISTE [MINFLÄCHE NAH KERN c|b]` (alle Objekte
+suchen, in Lesereihenfolge nummerieren und die aus LISTE in ein sauberes Raster setzen; LISTE folgt den Namenstabellen der
+Szenen, z. B. `bowle.NAMES`, `santa.COSTUME_NAMES`, doppelte Nummern erlaubt). Offen (Nachbestellung, `docs/xmas_plan.md`
+"Runde 1b"): `taxi_driver` (der Bot hatte Fahrer und Figuren des Regenbogenlands kopiert; vorläufig sitzt der Weihnachtsmann
+aus dem Kopfbogen auf dem Schein, `themes.toml` `eyes` ist darauf gemessen; die Taxi-Figuren kommen aus Gebäck + Schätzen),
+`bowle_scene` von oben (der Kessel ist von der Seite gemalt, die Öffnung liegt als geneigte Ellipse `squash` 0.56 über dem Rand;
+mit dem neuen Bild `center`/`radius`/`squash` neu messen), `hero_sleigh` auf Schwarz (jetzt nach Farbe aus Szenenbildern
+gelöst), die Crew-Kostüme der Runde 2. Kaminzimmer: wer vor dem Fenster sitzt, bekommt das Raumlicht (`crewCov` im Shader,
+sonst lief die Fensterkante quer durch die Figuren).
 Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
 Aktionen `launcher/actions.py`. Hupe/Effekte `xmas_*` in `sfx_build.py` (`xmas()`, `xmas_attract()`: Schlittenschellen `_jingle`,
 Glockenspiel `_glock` mit dem Anfang von Jingle Bells, Schneeglitzer, Peitsche, Kirchenglocke; nur synthetisch, kein Eintrag in
