@@ -107,6 +107,60 @@ def sheet(name: str, cols: int, rows: int, cw: int, ch: int | None = None, shape
     save(s, path or OUT / f"{name}.png")
 
 
+def crew_sheets(rows: int = 5) -> None:
+    """Crew-Platzhalter (visualizers/engine/crew.py): Köpfe 4 x rows à 256 und Figuren 4 x rows à 256x384."""
+    skin = (255, 214, 180, 255)
+    heads = pygame.Surface((4 * 256, rows * 256), pygame.SRCALPHA)
+    body = pygame.Surface((4 * 256, rows * 384), pygame.SRCALPHA)
+    font = pygame.font.Font(None, 54)
+    for r in range(rows):
+        hair = hue(r, rows, 0.6, 0.55) + (255,)
+        suit = hue(r * 2 + 1, rows * 2, 0.55, 1.0) + (255,)
+        for c in range(4):
+            cx, cy = c * 256 + 128, r * 256 + 132
+            pygame.draw.ellipse(heads, hair, (cx - 96, cy - 118, 192, 150))
+            pygame.draw.ellipse(heads, skin, (cx - 84, cy - 96, 168, 208))
+            for k, dx in enumerate((-34, 34)):
+                if c == 3 and k == 1:
+                    pygame.draw.line(heads, (40, 30, 30, 255), (cx + dx - 14, cy - 18), (cx + dx + 14, cy - 18), 6)
+                else:
+                    pygame.draw.circle(heads, (255, 255, 255, 255), (cx + dx, cy - 18), 18 if c == 2 else 13)
+                    pygame.draw.circle(heads, (40, 30, 30, 255), (cx + dx, cy - 18), 7)
+            if c == 0:
+                pygame.draw.arc(heads, (170, 50, 70, 255), (cx - 40, cy + 6, 80, 54), math.pi, math.tau, 7)
+            else:
+                pygame.draw.ellipse(heads, (150, 40, 60, 255), (cx - (36, 22, 26)[c - 1], cy + 30, (72, 44, 52)[c - 1], (50, 58, 22)[c - 1]))
+            t = font.render(str(r + 1), True, (30, 30, 40))
+            heads.blit(t, (cx - t.get_width() // 2, cy - 92))
+            # Figur: Strampler, Kopf, Arme je Pose; Fußpunkt unten
+            bx, by = c * 256 + 128, r * 384 + 382
+            if c == 2:                                       # sitzt
+                pygame.draw.ellipse(body, suit, (bx - 96, by - 110, 192, 108))
+                pygame.draw.ellipse(body, suit, (bx - 58, by - 220, 116, 170))
+                hy = by - 262
+            else:
+                for dx in (-34, 12):
+                    pygame.draw.rect(body, suit, (bx + dx, by - 130, 24, 128), border_radius=10)
+                pygame.draw.ellipse(body, suit, (bx - 62, by - 290, 124, 200))
+                hy = by - 326
+                arms = {0: ((-58, -250, -104, -330), (58, -250, 96, -180)), 1: ((-58, -250, -100, -344), (58, -250, 100, -344)),
+                        3: ((-58, -250, -90, -190), (58, -250, 90, -190))}[c]
+                for x0, y0, x1, y1 in arms:
+                    pygame.draw.line(body, suit, (bx + x0, by + y0), (bx + x1, by + y1), 22)
+                if c == 3:                                   # Hüpf-Einhorn
+                    pygame.draw.ellipse(body, (250, 250, 255, 255), (bx - 84, by - 150, 168, 148))
+                    pygame.draw.polygon(body, (255, 205, 70, 255), [(bx - 10, by - 160), (bx + 10, by - 160), (bx, by - 215)])
+            pygame.draw.circle(body, hair, (bx, hy - 6), 50)
+            if c != 3:
+                pygame.draw.circle(body, skin, (bx, hy + 4), 42)
+                pygame.draw.circle(body, (40, 30, 30, 255), (bx - 14, hy), 5)
+                pygame.draw.circle(body, (40, 30, 30, 255), (bx + 14, hy), 5)
+            t = font.render(str(r + 1), True, (30, 30, 40))
+            body.blit(t, (bx - t.get_width() // 2, by - 230))
+    save(heads, OUT / "crew_heads.png")
+    save(body, OUT / "crew_body.png")
+
+
 def main() -> int:
     pygame.display.init()
     pygame.font.init()
@@ -176,6 +230,7 @@ def main() -> int:
             pygame.draw.circle(sh, hue(i, 9) if i < 8 else (255, 255, 255), (cx, cy), 66)
             sh.blit(font.render("J" if i == 8 else str(i), True, (20, 20, 30)), (cx - 12, cy - 20))
         save(sh, ROOT / "assets" / "slots" / f"{n}.png")
+    crew_sheets()
     return 0
 
 

@@ -66,4 +66,6 @@ echo "== Taxistand =="
 m=$(f taxi_mission); s=$(f taxi_sprites)
 [ -n "$m" ] && [ -n "$s" ] && $PY scripts/taxi_sprites.py "$m" "$s" --out assets/taxi/rainbow 2>/dev/null | tail -2 || echo "  fehlt: taxi_mission / taxi_sprites"
 scale taxi_driver assets/taxi/rainbow/driver.png 1024 1024
+echo "== Die Crew (Runde 2) =="
+$PY scripts/crew_assets.py 2>/dev/null | grep -v "^pygame\|^Hello"
 ls -la "$OUT" assets/taxi/rainbow | grep -v raw

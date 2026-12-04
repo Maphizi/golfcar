@@ -1,0 +1,43 @@
+# Die Crew des Regenbogenlands: Marcs Kumpels als Trickfilmfiguren (Runde 2, docs/rainbow_plan.md).
+# Reihenfolge = Reihe in den Bögen assets/rainbow/crew_heads.png und crew_body.png. Die Rohbilder des Bots heißen
+# assets/rainbow/raw/crew_<id>_heads.png und crew_<id>_body.png; scripts/rainbow_assets.sh baut daraus die Bögen.
+# Solange die Bögen fehlen, gibt es keine Crew (die Szenen laufen ohne). Namen und Sprüche hier eintragen:
+#   name  = Anzeigename (wird groß geschrieben), nick = Spitzname (optional, sonst der Name),
+#   line  = eine Eigenheit als kurzer Halbsatz für Einblendungen ("kommt immer zu spät"), darf leer bleiben,
+#   suit  = Farbe des Einhorn-Stramplers (nur für die Bildprompts und die Farbe der Einblendung)
+# Einhorn-Maske: Lage des Gesichts auf dem Einhornkopf steht in visualizer.toml [scenes.unicorn] face_fit.
+
+[[crew]]
+id = 1
+name = "KUMPEL 1"
+nick = ""
+line = ""
+suit = "pink"
+
+[[crew]]
+id = 2
+name = "KUMPEL 2"
+nick = ""
+line = ""
+suit = "mint"
+
+[[crew]]
+id = 3
+name = "KUMPEL 3"
+nick = ""
+line = ""
+suit = "yellow"
+
+[[crew]]
+id = 4
+name = "KUMPEL 4"
+nick = ""
+line = ""
+suit = "skyblue"
+
+[[crew]]
+id = 5
+name = "KUMPEL 5"
+nick = ""
+line = ""
+suit = "lilac"
