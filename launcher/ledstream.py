@@ -61,6 +61,7 @@ WHITE = np.array([255.0, 255.0, 255.0])
 RAINBOW7 = np.array([[255, 15, 20], [255, 85, 0], [255, 185, 0], [30, 215, 40], [0, 180, 255], [45, 55, 255],   # Regenbogenland:
                      [185, 35, 255]], dtype=float)                                                             # sieben satte Streifen
 CANDY_BAND = 17                              # LEDs je Farbstreifen (ein Regenbogen = 7 Streifen = 119 LEDs)
+MURK_FLOOR = 0.12           # Grauland: so hell bleibt die Kette zwischen den Nebelbänken (war 0.012 = fast aus)
 CW_WIN = np.array([[255, 107, 173], [64, 242, 224], [255, 194, 71], [173, 133, 255],          # Uhrturm: die acht Neonfarben
                    [115, 255, 148], [255, 128, 82], [107, 173, 255], [255, 158, 107]], dtype=float)  # der Schaufenster
 
@@ -1844,8 +1845,9 @@ class LedStream:
         nxt = (bi + 1) % 7
         col = RAINBOW7[bi] * (1.0 - w) + RAINBOW7[nxt] * w
         g = (c["grey"][bi][:, None] * (1.0 - w) + c["grey"][nxt][:, None] * w)
-        ash = col.mean(axis=1, keepdims=True) * np.array([0.42, 0.42, 0.47])
-        col = col * (1.0 - g) + ash * g                           # gestorbene Farbe: fahles Grau
+        ash = col.mean(axis=1, keepdims=True) * np.array([0.75, 0.75, 0.84])
+        pale = np.array([150.0, 155.0, 172.0])                    # gestorbene Farbe: helles, fahles Weißgrau (nicht dunkel:
+        col = col * (1.0 - g) + pale * g                          # Marc, 04.12., "beim Farbenraub muss mehr Licht sein")
         dying = (g > 0.05) & (g < 0.9)
         if dying.any():                                           # eine sterbende Farbe flackert
             col *= 1.0 - 0.45 * dying * (self.nrng.random((n, 1)) < 0.3)
@@ -1855,10 +1857,10 @@ class LedStream:
         if bands is not None:                                     # Einhorn: jede Farbe atmet mit ihrem Band
             lvl *= 0.3 + 0.9 * (c["bands"][bi] * (1.0 - w[:, 0]) + c["bands"][nxt] * w[:, 0])
         frame = col * (lvl * (1.0 + 0.7 * c["vivid"]))[:, None]              # Regenbogenland in Grauland: knallbunt
-        if c["murk"] > 0.01:                                      # Grauland: dunkel, darin ziehen weiße Nebelbänke
+        if c["murk"] > 0.01:                                      # Grauland: fahles Weiß über die ganze Kette, darin ziehen
             banks = np.sin(x * reps * 2.1 * math.pi + now * 0.25) * np.sin(x * reps * 0.7 * math.pi - now * 0.13 + 1.0)
-            fog = np.clip(0.5 + 0.5 * banks - 0.35, 0.0, 1.0) ** 2 * (0.5 + 0.3 * self.bass_s * live)
-            frame = frame * (1.0 - c["murk"]) + np.outer((0.012 + fog) * c["murk"], np.array([225.0, 235.0, 255.0]))
+            fog = np.clip(0.5 + 0.5 * banks - 0.2, 0.0, 1.0) ** 1.5 * (0.5 + 0.4 * self.bass_s * live)   # helle Nebelbänke
+            frame = frame * (1.0 - c["murk"]) + np.outer((MURK_FLOOR + fog) * c["murk"], np.array([225.0, 235.0, 255.0]))
         if meadow:                                                # Wolkenwiese: Himmel, Wolken, ein stehender Bogen
             sky, _ = self._base_col()
             sk = 0.11 + 0.04 * math.sin(now * 0.3) + 0.1 * self.bass_s * live

@@ -477,8 +477,9 @@ LED: Programm `candy` (`ledstream._candy`, alle Szenen außer dem Casino): Bonbo
 `led_state()` der Szenen (alles optional): `flow` (Kettenlängen), `speed` (Glitzer zieht als Streifen), `sat`, `grey` (7 Werte
 = wie tot jede Farbe ist, Grauland), `level`, `sparkle`, `burst_t0` (Regenbogenstoß von der Mitte; ohne den Schlüssel beim
 Drop), `inward` (Streifen laufen zur Mitte, Strudel), `bands` (Pegel je Farbe, Einhorn), `heart` (roter Herzschlag in der
-Mitte), `vivid` (heller und satter) und `murk` (Kette dunkel, darin ziehen weiße Nebelbänke; beides Grauland, folgt dem
-Gegenschlag im Takt), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow_dawn|day|sunset|night` mit Wolken, EIN
+Mitte), `vivid` (heller und satter) und `murk` (Kette in fahlem Weiß `MURK_FLOOR` 0.12, darin ziehen helle Nebelbänke; beides
+Grauland, folgt dem Gegenschlag im Takt; Marc, 04.12.: "beim Farbenraub muss mehr Licht sein" - vorher war die Kette dort fast
+aus: Profil-bri 30 -> 47 wie die anderen Szenen, tote Farben = helles Weißgrau statt dunkler Asche, Stille nur noch halb gedimmt), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow_dawn|day|sunset|night` mit Wolken, EIN
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 

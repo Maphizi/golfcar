@@ -955,7 +955,7 @@ class Controller:
             murk = 0.0
         return {"flow": self.flow, "sat": sat, "grey": [min(1.0, max(0.0, d)) for d in self.dead],
                 "vivid": self.vivid * (1.0 - murk), "murk": murk,
-                "level": 1.0 - 0.75 * self.silence - 0.5 * self.blanket * (1.0 - self.silence),
+                "level": 1.0 - 0.5 * self.silence - 0.35 * self.blanket * (1.0 - self.silence),
                 "sparkle": self.high_s * sat, "burst_t0": self.return_t0,
                 "heart": self.heart_pulse if self.phase == PH_SILENCE else 0.0, "phase": self.phase}
 
