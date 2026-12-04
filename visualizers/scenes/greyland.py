@@ -1,19 +1,22 @@
 """Grauland (Taste 7 im Thema REGENBOGENLAND, Gegenstück zum Systemfehler / zur Überdosis / zu Black Ice / zum Paradoxon).
 
-Der Farbdieb kommt: ein langer grauer Herr mit Melone und Farbsauger (assets/rainbow/greyland_thief.png, 4x2 à 256x384:
+Harter Kontrast im Wechsel: erst REGENBOGENLAND (knallbunt, übersatt, Regenbogenlicht rückt je Beat, Sonnenstrahlen, Glitzer),
+dann kommt der Farbdieb, ein langer grauer Herr mit Melone und Farbsauger (assets/rainbow/greyland_thief.png, 4x2 à 256x384:
 0 steht, 1 schleicht links, 2 schleicht rechts, 3 saugt nach oben, 4 saugt zum Betrachter, 5 beugt sich vor und lächelt,
-6 erschrocken, 7 rennt weg). Das bunteste Dorf des Regenbogenlands (greyland_scene.png) verliert in Wellen seine Farbe:
-  DER FARBDIEB KOMMT   das Bild ist noch bunt, der Dieb schleicht vom Rand herein, Farbschlieren ziehen als Ströme aus dem
-                       Bild in seinen Trichter (uFunnel, uSuck)
-  FARBE UM FARBE       die sieben Regenbogenfarben sterben einzeln, Rot zuerst (uDead0/uDead1 je Farbton 0..1): der Shader
-                       entsättigt jedes Pixel nach seinem Farbton, die sterbende Farbe flackert und läuft als Schliere nach
-                       unten aus, Einblendung "ROT IST WEG"
-  GRAULAND             Rauschauflösung ins tote Bild (greyland_dead.png, uGrey), Teer tropft von oben (uTar), Ascheregen,
-                       bis zu vier graue Gestalten (greyland_creatures.png, 4x3 à 256) stehen herum und schauen, der Dieb
-                       beugt sich vor
-  STILLE               fast schwarz-weiß und dunkel (uSilence), nur ein Herzschlag-Punkt in Farbe (uHeart) im Takt des Basses
-Danach kehrt die Farbe als Welle vom Herzen zurück (uReturn) und alles beginnt neu. Die Längen jeder Welle sind zufällig
-gestreckt (PHASE_STRETCH); KITT_GREYLAND_PHASE=0..3 = Startphase.
+6 erschrocken, 7 rennt weg), und das bunteste Dorf des Regenbogenlands (greyland_scene.png) kippt in Wellen ins Grauland:
+  REGENBOGENLAND       alles knallbunt (uVivid); erst nach THIEF_AFTER der Phase schleicht der Dieb vom Rand herein,
+                       Farbschlieren ziehen als Ströme aus dem Bild in seinen Trichter (uFunnel, uSuck)
+  FARBE UM FARBE       die sieben Regenbogenfarben sterben schnell nacheinander, Rot zuerst (uDead0/uDead1 je Farbton 0..1):
+                       was tot ist, fällt sofort ins Dunkle und Weiße, der Rest bleibt knallbunt daneben stehen; Einblendung
+                       "ROT IST WEG"
+  GRAULAND             dunkel, weiß und trüb: Rauschauflösung ins tote Bild (greyland_dead.png, uGrey), Schwarz-Weiß-Kurve mit
+                       ausgebleichten Lichtern, Nebelbänke, weiße Ascheflocken, Teer tropft von oben (uTar), bis zu vier graue
+                       Gestalten (greyland_creatures.png, 4x3 à 256), der Dieb beugt sich vor
+  STILLE               fast schwarz (uSilence), nur ein Herzschlag-Punkt in Farbe (uHeart) im Takt des Basses
+Danach kehrt die Farbe mit einem Knall als Welle vom Herzen zurück (uReturn) und alles beginnt neu. Die Längen jeder Welle
+sind zufällig gestreckt (PHASE_STRETCH); KITT_GREYLAND_PHASE=0..3 = Startphase.
+Gegenschlag im Takt (uKontra, jeder 8. Beat, bei viel Energie jeder 4.): in Grauland blitzt einen Schlag lang das ganze
+Regenbogenland auf, im Bunten (sobald der Dieb da ist) zuckt einen Schlag lang das Grauland durchs Bild.
 Bass = Herzschlag (Vignette pumpt), Beat = kleines Zucken, Drop = der ganze Regenbogen kehrt mit einem Knall zurück (Farbwelle
 von der Mitte, der Dieb erschrickt und rennt weg) und verblasst wieder, Farbe um Farbe.
 Knüppel links/rechts = Farbeimer: ein Klecks mit ausgefranstem Rand bringt an dieser Seite für einige Sekunden die Farbe
@@ -22,7 +25,7 @@ alle Farben). Unten = unter die Decke (dunkel, nur ein wandernder Taschenlampenk
 Einhorn zu Hilfe (assets/rainbow/hero_unicorn.png, 8x1 à 256, galoppiert durchs Bild und zieht eine breite Farbspur, die
 langsam wieder vergraut). Kippschalter AN/AUS = Konfettibombe (assets/rainbow/candy_bits.png, 8x2 à 128, Farbstoß).
 Ohne Tasten kommen Eimer, Kanone und Einhorn bei Musik gelegentlich von selbst (AUTO_EVENT).
-Unheimlich, aber nie brutal: traurig-schön. LED-Board: led_state() für das Programm "rainbow" (Sättigung, tote Farben, Herz).
+Unheimlich, aber nie brutal. LED-Board: led_state() für das Programm "candy" (Sättigung, tote Farben, Herz, vivid/murk).
 Test: python -m visualizers.engine greyland --test-signal --demo   (KITT_GREYLAND_TEST=left,up,enter löst Tasten nach 1,5 s aus)
 """
 from __future__ import annotations
@@ -45,14 +48,19 @@ log = logging.getLogger("greyland")
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "rainbow"
 PH_THIEF, PH_DRAIN, PH_GREY, PH_SILENCE = 0, 1, 2, 3
-PHASE_LEN = {PH_THIEF: 20.0, PH_DRAIN: 42.0, PH_GREY: 36.0, PH_SILENCE: 11.0}
+PHASE_LEN = {PH_THIEF: 26.0, PH_DRAIN: 20.0, PH_GREY: 30.0, PH_SILENCE: 8.0}
 PHASE_STRETCH = (0.75, 1.35)          # jede Phase je Welle zufällig gestreckt
-PHASE_NAMES = {PH_THIEF: "DER FARBDIEB KOMMT", PH_DRAIN: "FARBE UM FARBE", PH_GREY: "GRAULAND", PH_SILENCE: "STILLE"}
+PHASE_NAMES = {PH_THIEF: "REGENBOGENLAND", PH_DRAIN: "FARBE UM FARBE", PH_GREY: "GRAULAND", PH_SILENCE: "STILLE"}
 COLOR_NAMES = ["ROT", "ORANGE", "GELB", "GRÜN", "TÜRKIS", "BLAU", "VIOLETT"]
 COLOR_RGB = [(255, 70, 70), (255, 150, 50), (255, 225, 70), (90, 220, 100), (70, 220, 220), (90, 130, 255), (190, 110, 255)]
-DIE_SECONDS = 5.5                     # so lange stirbt eine Farbe
-GREY_SECONDS = 9.0                    # Rauschauflösung ins tote Bild
-TAR_SECONDS = 24.0                    # der Teer wächst
+DIE_SECONDS = 2.4                     # so lange stirbt eine Farbe
+GREY_SECONDS = 3.5                    # Rauschauflösung ins tote Bild (harter Umschlag)
+TAR_SECONDS = 16.0                    # der Teer wächst
+THIEF_AFTER = 0.45                    # Anteil der Regenbogenphase, nach dem der Farbdieb erst erscheint
+KONTRA_HOLD = 0.12                    # Gegenschlag im Takt: so lange voll ...
+KONTRA_FALL = 0.26                    # ... und so lange klingt er ab (Farbblitz in Grauland, Grauschlag im Regenbogen)
+KONTRA_BEATS = (8, 4)                 # jeder 8. Beat, bei viel Energie jeder 4.
+KONTRA_WILD = 0.5
 RETURN_SECONDS = 2.4                  # Farbwelle der Rückkehr (Shader), Zustand wird bei RETURN_RESET zurückgesetzt
 RETURN_RESET = 1.6
 N_CRE = 4
@@ -225,6 +233,14 @@ class Controller:
         self.last_input = now - 60.0
         self.auto_at = now + self.rng.uniform(*AUTO_EVENT)
         self.flow = 0.0
+        self.vivid = 1.0                                                        # wie knallbunt die Welt gerade ist (Regenbogenphase)
+        self.kontra = 0.0                                                       # Gegenschlag: > 0 Farbblitz im Grau, < 0 Grauschlag im Bunten
+        self.kontra_t0 = -10.0
+        self.kontra_sign = 0.0
+        self.beat_n = 0
+        self.stripe = 0.0                                                       # Regenbogenlicht rückt je Beat einen Streifen
+        self.th_seen = False                                                    # Dieb in dieser Welle schon angekündigt
+        self.th_seen_t0 = -10.0
         self.led_back_at: float | None = None
         self.demo_next = now + 2.0
         self.demo_i = 0
@@ -333,6 +349,8 @@ class Controller:
         self.phase = ph
         self.phase_t0 = now
         self.phase_len = PHASE_LEN[ph] * self.rng.uniform(*PHASE_STRETCH) / self.speed
+        if ph == PH_THIEF:
+            self.th_seen = False
         if ph == PH_THIEF and not first:
             self.wave += 1
             self.seed = self.rng.uniform(1.0, 100.0)
@@ -370,6 +388,7 @@ class Controller:
 
     def _thief_tick(self, now: float, dt: float) -> None:
         flee = now - self.th_flee_t0
+        early = self.phase == PH_THIEF and now - self.phase_t0 < THIEF_AFTER * self.phase_len   # noch reiner Regenbogen
         vis_target = 1.0
         scale_target = 1.0
         if 0.0 <= flee < THIEF_FLEE:                                           # Schreck, dann Flucht zu seinem Rand
@@ -382,7 +401,7 @@ class Controller:
             self.th_x_target = self.th_x
             self.th_pose_next = now + 1.0
         elif flee >= THIEF_FLEE and abs(self.th_x - 0.5) > 0.47 and self.th_x_target == self.th_x:   # kommt zurück
-            if self.phase in (PH_THIEF, PH_DRAIN, PH_GREY) and now - self.return_t0 > 5.0 / self.speed:
+            if self.phase in (PH_THIEF, PH_DRAIN, PH_GREY) and now - self.return_t0 > 5.0 / self.speed and not early:
                 self.th_side = self.rng.choice((-1.0, 1.0))
                 self.th_x = 0.5 + self.th_side * 0.6
                 self.th_x_target = 0.5 + self.th_side * self.rng.uniform(0.26, 0.38)
@@ -390,7 +409,7 @@ class Controller:
                 vis_target = 0.0
         else:
             pt = now - self.phase_t0
-            if self.phase == PH_THIEF and pt < 2.0 / self.speed and self.th_vis < 0.05:
+            if early and self.th_vis < 0.05:
                 vis_target = 0.0                                               # noch nicht da
             elif abs(self.th_x - 0.5) > 0.47 and self.th_x_target == self.th_x:
                 self.th_x_target = 0.5 + self.th_side * self.rng.uniform(0.26, 0.38)
@@ -446,7 +465,7 @@ class Controller:
                  "uThiefSize", "uCreSize", "uHeroSize", "uBitsSize", "uDeadOK", "uSeed", "uPhase", "uPhaseK", "uDead0", "uDead1",
                  "uGrey", "uTar", "uSilence", "uGloom", "uSuck", "uFunnel", "uThief", "uThiefP", "uCannonT", "uRestore",
                  "uBlanket", "uLamp", "uHero", "uBomb", "uReturn", "uHeart", "uBassS", "uMidS", "uHighS", "uEnergy", "uLive",
-                 "uBeatPulse", "uFlash", "uCut"]
+                 "uBeatPulse", "uFlash", "uCut", "uVivid", "uKontra", "uStripe"]
         for i in range(N_CRE):
             names += [f"uCre{i}", f"uCreP{i}"]
         for i in range(N_SPLAT):
@@ -476,6 +495,15 @@ class Controller:
             self.beat_pulse = 1.0
             self.heart_pulse = 1.0
             self.heart_next = now + 1.2
+            self.beat_n += 1
+            self.stripe += 1.0
+            every = KONTRA_BEATS[1] if self.energy > KONTRA_WILD else KONTRA_BEATS[0]
+            if self.beat_n % every == 0 and self.energy > 0.12 and self.return_reset_at is None \
+                    and now - self.return_t0 > RETURN_SECONDS + 1.0 and not self.blanket_on:
+                if self.phase == PH_GREY and self.grey > 0.7:                  # im Grau: die Farbe bäumt sich einen Schlag lang auf
+                    self.kontra_sign, self.kontra_t0 = 1.0, now
+                elif self.phase == PH_DRAIN or (self.phase == PH_THIEF and self.th_vis > 0.5):
+                    self.kontra_sign, self.kontra_t0 = -1.0, now               # im Bunten: ein Schlag lang Grauland
             if self.phase == PH_GREY and self.rng.random() < 0.3:              # kleines Zucken
                 self.cut = (self.rng.uniform(-0.006, 0.006), self.rng.uniform(-0.004, 0.004))
             for c in self.creatures:                                           # Gestalten zucken selten
@@ -554,6 +582,13 @@ class Controller:
         dead_c = [min(1.0, max(0.0, d)) for d in self.dead]
         grey_c = min(1.0, max(0.0, self.grey))
         gloom = min(1.0, 0.55 * sum(dead_c) / 7.0 + 0.45 * grey_c)
+        viv_target = (1.0 - sum(dead_c) / 7.0) * (1.0 - grey_c)
+        self.vivid += (viv_target - self.vivid) * min(1.0, dt / (0.35 if viv_target > self.vivid else 1.0))
+        ka = now - self.kontra_t0
+        self.kontra = self.kontra_sign * (1.0 if ka < KONTRA_HOLD else max(0.0, 1.0 - (ka - KONTRA_HOLD) / KONTRA_FALL))
+        if self.th_vis > 0.3 and not self.th_seen and self.phase == PH_THIEF:
+            self.th_seen = True
+            self.th_seen_t0 = now
         # ---- alle Farben kurz zurück (Kanone, Bombe) klingt ab
         if now > self.restore_hold:
             self.restore = max(0.0, self.restore - dt / self.restore_fall)
@@ -631,6 +666,7 @@ class Controller:
         sat = max(self.restore, (1.0 - sum(dead_c) / 7.0) * (1.0 - 0.85 * grey_c))
         if now - self.return_t0 < RETURN_SECONDS:
             sat = 1.0
+        sat = max(sat, self.kontra) * (1.0 - max(0.0, -self.kontra))
         self.sat = sat
         self.flow = (self.flow + dt * (0.008 + 0.03 * self.energy) * (0.2 + 0.8 * sat)) % 1000.0
         # ---- Uniforms
@@ -658,6 +694,7 @@ class Controller:
             "uHeart": (self.heart[0], self.heart[1], self.heart_pulse),
             "uBassS": self.bass_s, "uMidS": self.mid_s, "uHighS": self.high_s, "uEnergy": self.energy, "uLive": self.live_s,
             "uBeatPulse": self.beat_pulse, "uFlash": self.flash, "uCut": self.cut,
+            "uVivid": self.vivid, "uKontra": self.kontra, "uStripe": self.stripe % 7.0,
         }
         for i in range(N_CRE):
             if i < len(self.creatures):
@@ -680,10 +717,17 @@ class Controller:
         return out
 
     def led_state(self) -> dict:
-        """Zustand für das LED-Programm "rainbow": Sättigung, tote Farben (Rot zuerst), Herzschlag in der Stille."""
-        return {"flow": self.flow, "sat": float(getattr(self, "sat", 1.0)), "grey": [min(1.0, max(0.0, d)) for d in self.dead],
+        """Zustand für das LED-Programm "candy": Sättigung, tote Farben (Rot zuerst), Herzschlag in der Stille, dazu der
+        Kontrast: `vivid` = knallbunt (heller), `murk` = dunkel mit weißem Nebel (folgt dem Gegenschlag im Takt)."""
+        sat = float(getattr(self, "sat", 1.0))
+        murk = min(1.0, max(0.0, self.grey)) * (1.0 - max(0.0, self.kontra)) * (1.0 - self.restore)
+        murk = max(murk, max(0.0, -self.kontra))
+        if time.monotonic() - self.return_t0 < RETURN_SECONDS:
+            murk = 0.0
+        return {"flow": self.flow, "sat": sat, "grey": [min(1.0, max(0.0, d)) for d in self.dead],
+                "vivid": self.vivid * (1.0 - murk), "murk": murk,
                 "level": 1.0 - 0.75 * self.silence - 0.5 * self.blanket * (1.0 - self.silence),
-                "sparkle": self.high_s * float(getattr(self, "sat", 1.0)), "burst_t0": self.return_t0,
+                "sparkle": self.high_s * sat, "burst_t0": self.return_t0,
                 "heart": self.heart_pulse if self.phase == PH_SILENCE else 0.0, "phase": self.phase}
 
     def overlays(self, t: float):
@@ -701,9 +745,13 @@ class Controller:
         if self.blanket > 0.5:
             out.append(("UNTER DER DECKE. HIER FINDET ER DICH NICHT. VIELLEICHT.", 0.024, 0.5, 0.08, (190, 180, 150), 0.6 + 0.2 * math.sin(t * 1.5)))
             return out
-        if self.phase == PH_THIEF and pt < 5.0:
-            a = min(1.0, pt / 1.0) * min(1.0, (5.0 - pt) / 1.2)
-            out.append(("D E R   F A R B D I E B   K O M M T", 0.042, 0.5, 0.52, (215, 215, 225), 0.85 * a * (0.8 + 0.2 * math.sin(t * 5.0))))
+        if self.phase == PH_THIEF and pt < 4.0 and now - self.return_t0 > 3.5:
+            a = min(1.0, pt / 0.6) * min(1.0, (4.0 - pt) / 1.2)
+            out.append(("R E G E N B O G E N L A N D", 0.05, 0.5, 0.6, COLOR_RGB[int(t * 4.0) % 7], 0.95 * a))
+        ts = now - self.th_seen_t0
+        if self.phase == PH_THIEF and ts < 4.5:
+            a = min(1.0, ts / 1.0) * min(1.0, (4.5 - ts) / 1.2)
+            out.append(("D E R   F A R B D I E B   K O M M T", 0.042, 0.5, 0.52, (235, 235, 240), 0.9 * a * (0.8 + 0.2 * math.sin(t * 5.0))))
         if now - self.gone_t0 < 3.2:
             kk = (now - self.gone_t0) / 3.2
             c0 = COLOR_RGB[self.gone_idx]
@@ -713,7 +761,7 @@ class Controller:
                         0.04, 0.5, 0.5 - 0.03 * kk, cc, 0.9 * a))
         if self.phase == PH_GREY and pt < 4.5 and now - self.return_t0 > RETURN_SECONDS:
             a = min(1.0, pt / 1.5) * min(1.0, (4.5 - pt) / 1.5)
-            out.append(("G R A U L A N D", 0.055, 0.5, 0.64, (170, 170, 178), 0.7 * a))
+            out.append(("G R A U L A N D", 0.06, 0.5, 0.64, (245, 245, 250), 0.9 * a))
         if self.phase == PH_SILENCE:
             out.append(("S T I L L E", 0.045, 0.5, 0.82, (130, 130, 138), 0.35 + 0.15 * math.sin(t * 1.3)))
         if self.whisper and now - self.whisper_t0 < 3.4:

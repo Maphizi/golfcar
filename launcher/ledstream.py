@@ -1798,7 +1798,8 @@ class LedStream:
         `sparkle` 0..1 Glitzer (sonst die Höhen), `burst_t0` = Regenbogenstoß von der Mitte zu beiden Enden (ohne den
         Schlüssel löst der Drop ihn aus), `inward` = Streifen laufen von beiden Enden zur Mitte, Mitte glimmt mit dem Bass
         (Strudel), `bands` = Pegel je Farbe (Luftballons des Einhorns), `heart` 0..1 = roter Herzschlag in der Mitte
-        (Stille in Grauland). Wolkenwiese (`day` im Zustand): Himmel in der Farbe der Tageszeit (Tönung cloudmeadow_*)
+        (Stille in Grauland), `vivid` 0..1 = heller und satter, `murk` 0..1 = dunkel mit weißen Nebelbänken (Grauland,
+        folgt dem Gegenschlag im Takt). Wolkenwiese (`day` im Zustand): Himmel in der Farbe der Tageszeit (Tönung cloudmeadow_*)
         mit treibenden Wolken, der Regenbogen steht als ein Bogen in der Kettenmitte (Stärke `rainbow`), nachts (`night`)
         Glühwürmchen; kein Beat-Schritt."""
         n = self.n
@@ -1807,6 +1808,7 @@ class LedStream:
         if c is None:
             c = self.candy = {"flow": float(st.get("flow", 0.0) or 0.0), "own": 0.0, "burst": -100.0, "seen": st.get("burst_t0"),
                               "drop": self.last_drop, "grey": np.zeros(7), "sat": 1.0, "level": 1.0, "bands": np.ones(7),
+                              "vivid": 0.0, "murk": 0.0,
                               "flies": self.nrng.uniform(0.0, 1.0, (max(3, n // 90), 3)),
                               "clouds": self.nrng.uniform(0.0, 1.0, (3, 2))}
         meadow = "day" in st
@@ -1815,6 +1817,8 @@ class LedStream:
         k = min(1.0, dt * 4.0)
         c["sat"] += (float(st.get("sat", 1.0)) - c["sat"]) * k
         c["level"] += (float(st.get("level", 1.0)) - c["level"]) * k
+        c["vivid"] += (float(st.get("vivid", 0.0)) - c["vivid"]) * min(1.0, dt * 6.0)
+        c["murk"] += (float(st.get("murk", 0.0)) - c["murk"]) * min(1.0, dt * 12.0)   # schnell: der Gegenschlag dauert 0,4 s
         grey = st.get("grey")
         if grey is not None and len(grey) >= 7:
             c["grey"] += (np.clip(np.asarray(grey[:7], dtype=float), 0.0, 1.0) - c["grey"]) * k
@@ -1850,7 +1854,11 @@ class LedStream:
         lvl = (0.2 + 0.32 * self.bass_s * live + 0.1 * self.bar_lift) * shimmer
         if bands is not None:                                     # Einhorn: jede Farbe atmet mit ihrem Band
             lvl *= 0.3 + 0.9 * (c["bands"][bi] * (1.0 - w[:, 0]) + c["bands"][nxt] * w[:, 0])
-        frame = col * lvl[:, None]
+        frame = col * (lvl * (1.0 + 0.7 * c["vivid"]))[:, None]              # Regenbogenland in Grauland: knallbunt
+        if c["murk"] > 0.01:                                      # Grauland: dunkel, darin ziehen weiße Nebelbänke
+            banks = np.sin(x * reps * 2.1 * math.pi + now * 0.25) * np.sin(x * reps * 0.7 * math.pi - now * 0.13 + 1.0)
+            fog = np.clip(0.5 + 0.5 * banks - 0.35, 0.0, 1.0) ** 2 * (0.5 + 0.3 * self.bass_s * live)
+            frame = frame * (1.0 - c["murk"]) + np.outer((0.012 + fog) * c["murk"], np.array([225.0, 235.0, 255.0]))
         if meadow:                                                # Wolkenwiese: Himmel, Wolken, ein stehender Bogen
             sky, _ = self._base_col()
             sk = 0.11 + 0.04 * math.sin(now * 0.3) + 0.1 * self.bass_s * live

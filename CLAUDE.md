@@ -465,7 +465,8 @@ LED: Programm `candy` (`ledstream._candy`, alle Szenen außer dem Casino): Bonbo
 `led_state()` der Szenen (alles optional): `flow` (Kettenlängen), `speed` (Glitzer zieht als Streifen), `sat`, `grey` (7 Werte
 = wie tot jede Farbe ist, Grauland), `level`, `sparkle`, `burst_t0` (Regenbogenstoß von der Mitte; ohne den Schlüssel beim
 Drop), `inward` (Streifen laufen zur Mitte, Strudel), `bands` (Pegel je Farbe, Einhorn), `heart` (roter Herzschlag in der
-Mitte), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow_dawn|day|sunset|night` mit Wolken, EIN
+Mitte), `vivid` (heller und satter) und `murk` (Kette dunkel, darin ziehen weiße Nebelbänke; beides Grauland, folgt dem
+Gegenschlag im Takt), `day`/`night`/`rainbow` (Wolkenwiese: Himmel in der Tönung `cloudmeadow_dawn|day|sunset|night` mit Wolken, EIN
 stehender Bogen in der Kettenmitte, nachts Glühwürmchen, kein Beat-Schritt). `event()` in `candy`: boost/loop/beam/burp/drop/
 rainbow/eject = Regenbogenstoß, gate = weiße Welle, grey/blackout = nichts (kommt aus dem Zustand), kein Drop-Aufheller.
 
@@ -576,29 +577,38 @@ das Einhorn; keine Blitze. WLED `cloudmeadow_dawn|day|sunset|night` (Zustand), `
 `start_day`. Test: `python -m visualizers.engine cloudmeadow --test-signal --demo` (`KITT_MEADOW_DAY=3` hält die Nacht fest).
 
 ### Grauland (`visualizers/scenes/greyland.py`, Taste 7 / Systemfehler)
-Der Farbdieb saugt dem Dorf die Farbe aus. Bilder `assets/rainbow/`: `greyland_scene.png`, `greyland_dead.png` (deckungsgleich,
-fehlt es: graues Szenenbild), Dieb `greyland_thief.png` 4x2 à 256x384 (`T_STAND, T_LEFT, T_RIGHT, T_UP, T_FRONT, T_LEAN, T_SCARED,
-T_RUN`), Gestalten `greyland_creatures.png` 4x3 à 256, `hero_unicorn.png` 8x1 à 256, `candy_bits.png` 8x2 à 128; alles über
-`images.load_rgba`, fehlende Bilder = 4x4-Ersatz. Phasen in Wellen (`PHASE_LEN` 20/42/36/11 s x `PHASE_STRETCH` 0.75-1.35,
-`PHASE_NAMES`): 0 DER FARBDIEB KOMMT (Ströme zum Trichter `uFunnel`, `uSuck`), 1 FARBE UM FARBE (`dead[7]` Rot..Violett je
-`DIE_SECONDS` 5,5 s -> `uDead0`/`uDead1`, Shader entsättigt nach Farbton: Stützstellen `HC`, `deadAt()`; sterbende Farbe flackert
-und läuft in Nasen aus; Overlay "ROT IST WEG"), 2 GRAULAND (`uGrey` Rauschauflösung ins tote Bild über `GREY_SECONDS` 9 s, Teer
-`uTar` über `TAR_SECONDS` 24 s, Ascheregen, bis `N_CRE` 4 Gestalten `uCre0..3`/`uCreP0..3`, Dieb beugt sich vor), 3 STILLE
-(`uSilence`, nur der Herzpunkt `uHeart` = x, y, Puls bleibt farbig), dann `_color_return` vom Herzen und von vorn. Dieb `uThief`
+Harter Kontrast im Wechsel (Marc, 04.12.: "Regenbogen und dann richtig dunkel und weiß und trüb, im Wechsel"): knallbuntes
+Regenbogenland, dann saugt der Farbdieb dem Dorf die Farbe aus. Bilder `assets/rainbow/`: `greyland_scene.png`,
+`greyland_dead.png` (deckungsgleich, fehlt es: graues Szenenbild), Dieb `greyland_thief.png` 4x2 à 256x384 (`T_STAND, T_LEFT,
+T_RIGHT, T_UP, T_FRONT, T_LEAN, T_SCARED, T_RUN`), Gestalten `greyland_creatures.png` 4x3 à 256, `hero_unicorn.png` 8x1 à 256,
+`candy_bits.png` 8x2 à 128; alles über `images.load_rgba`, fehlende Bilder = 4x4-Ersatz. Phasen in Wellen (`PHASE_LEN`
+26/20/30/8 s x `PHASE_STRETCH` 0.75-1.35, `PHASE_NAMES`): 0 REGENBOGENLAND (`uVivid` = Mittel der lebenden Farben: übersatt,
+Regenbogenlicht in sieben Bändern rückt je Beat `uStripe`, Sonnenstrahlen, Glitzer mit den Höhen; der Dieb kommt erst nach
+`THIEF_AFTER` 0.45 der Phase, dann Ströme zum Trichter `uFunnel`, `uSuck`), 1 FARBE UM FARBE (`dead[7]` Rot..Violett je
+`DIE_SECONDS` 2,4 s -> `uDead0`/`uDead1`, Shader entsättigt nach Farbton: Stützstellen `HC`, `deadAt()`; tote Farben fallen
+sofort ins Dunkle/Weiße, die lebenden bleiben knallbunt daneben; Overlay "ROT IST WEG"), 2 GRAULAND dunkel, weiß und trüb
+(`uGrey` Rauschauflösung ins tote Bild über `GREY_SECONDS` 3,5 s; Shader: Schwarz-Weiß-Kurve `dk`/`wh` = Schatten absaufen,
+Lichter bleichen weiß aus, Stärke `M`; Nebelbänke `Mfog` aus fbm, unten dichter; weiße Ascheflocken; Teer `uTar` über
+`TAR_SECONDS` 16 s, bis `N_CRE` 4 Gestalten `uCre0..3`/`uCreP0..3`, Dieb beugt sich vor), 3 STILLE (`uSilence`, nur der
+Herzpunkt `uHeart` = x, y, Puls bleibt farbig), dann `_color_return` vom Herzen und von vorn. Gegenschlag im Takt `uKontra`
+(`KONTRA_BEATS`: jeder 8. Beat, ab Energie `KONTRA_WILD` 0.5 jeder 4.; `KONTRA_HOLD` 0,12 s voll + `KONTRA_FALL` 0,26 s): in
+Grauland > 0 = einen Schlag lang das ganze Regenbogenland (geht in die Maske R), im Bunten < 0 (Farbsterben und sobald der
+Dieb da ist) = einen Schlag lang Grauland; nicht unter der Decke und nicht während der Rückkehr-Welle. Dieb `uThief`
 (x, Fuß y, Höhe, Zelle) / `uThiefP` (Sichtbarkeit, vorige Zelle, Mischung, gespiegelt), schleicht mit `THIEF_SPEED`, flieht
 `THIEF_FLEE` 3,5 s. Bass = Herzschlag/Vignette `uGloom`, Beat = `uCut`, Drop = `_drop`: Welle `uReturn` (Alter, x, y) über
 `RETURN_SECONDS` 2,4 s, alles bunt, Dieb erschrickt, danach stirbt die Farbe neu (Schonfrist je Farbe). Farbe zurück über die
-Maske R im Shader: LINKS/RECHTS `bucket()` Klecks `uSplat0..3` (x, y, Radius, Alter; Flug `SPLAT_FLY` 0,45 s, hält `SPLAT_LIFE`
-8 s) / `uSplatC0..3` (Farbe aus `PAINTS`, Seed), OBEN `cannon()` `uCannonT` (`CANNON_SECONDS` 5), UNTEN `toggle_blanket()`
-`uBlanket` + Taschenlampe `uLamp` (höchstens `BLANKET_MAX` 30 s), ENTER `call_help()` Einhorn `uHero` (Alter, Fußlinie, Bild,
-`HERO_RUN` 3,2 s; Farbspur `HERO_TRAIL` 9 s), SPACE/BACKSPACE `confetti()` `uBomb` (`BOMB_SECONDS` 3,4), `uRestore` hebt kurz
-alles. Von selbst alle `AUTO_EVENT` 16-34 s ein Eimer oder die Kanone; Flüstern `WHISPERS`, `SILENCE_LINES`. Ampel oben: sieben
-Punkte, jeder stirbt mit seiner Farbe. Je Pixel höchstens drei Plattenzugriffe (Szene bilinear, Schliere einfach, totes Bild
-bilinear), Sprites nur im Hüllrechteck. WLED `greyland`, `greyland_grey`, `greyland_blackout` (Stille), `greyland_drop`,
-`greyland_help`, `greyland_splash`; `led_state()`: `flow`, `sat`, `grey` (7, Rot zuerst), `level`, `sparkle`, `burst_t0`, `heart`
-(nur in der Stille), `phase`. `[scenes.greyland] heart = [x, y]`, `thief_size`, `thief_y`, `funnel_up`, `funnel_front` (Trichter
-in Zelle 3/4), `hero_y`. `KITT_GREYLAND_PHASE=0..3` = Startphase, `KITT_GREYLAND_TEST=left,right,up,down,enter,space,drop` löst
-nach 1,5 s Tasten aus; Demo = 3,5x schneller und alle 4 s eine Taste.
+Maske R im Shader (dort auch knallbunt): LINKS/RECHTS `bucket()` Klecks `uSplat0..3` (x, y, Radius, Alter; Flug `SPLAT_FLY`
+0,45 s, hält `SPLAT_LIFE` 8 s) / `uSplatC0..3` (Farbe aus `PAINTS`, Seed), OBEN `cannon()` `uCannonT` (`CANNON_SECONDS` 5),
+UNTEN `toggle_blanket()` `uBlanket` + Taschenlampe `uLamp` (höchstens `BLANKET_MAX` 30 s), ENTER `call_help()` Einhorn `uHero`
+(Alter, Fußlinie, Bild, `HERO_RUN` 3,2 s; Farbspur `HERO_TRAIL` 9 s), SPACE/BACKSPACE `confetti()` `uBomb` (`BOMB_SECONDS`
+3,4), `uRestore` hebt kurz alles. Von selbst alle `AUTO_EVENT` 16-34 s ein Eimer oder die Kanone; Flüstern `WHISPERS`,
+`SILENCE_LINES`. Ampel oben: sieben Punkte, jeder stirbt mit seiner Farbe. Je Pixel höchstens drei Plattenzugriffe (Szene
+bilinear, Schliere einfach, totes Bild bilinear), Sprites nur im Hüllrechteck, Nebel nur wo `Mfog` > 0. WLED `greyland`,
+`greyland_grey`, `greyland_blackout` (Stille), `greyland_drop`, `greyland_help`, `greyland_splash`; `led_state()`: `flow`, `sat`,
+`grey` (7, Rot zuerst), `vivid`, `murk`, `level`, `sparkle`, `burst_t0`, `heart` (nur in der Stille), `phase`. `[scenes.greyland]
+heart = [x, y]`, `thief_size`, `thief_y`, `funnel_up`, `funnel_front` (Trichter in Zelle 3/4), `hero_y`.
+`KITT_GREYLAND_PHASE=0..3` = Startphase, `KITT_GREYLAND_TEST=left,right,up,down,enter,space,drop` löst nach 1,5 s Tasten aus,
+`--uniform uKontra=1` / `-1` hält den Gegenschlag fest; Demo = 3,5x schneller und alle 4 s eine Taste.
 Test: `python -m visualizers.engine greyland --test-signal --demo`.
 
 ## Navigationscomputer (`visualizers/scenes/navcomputer.py`)

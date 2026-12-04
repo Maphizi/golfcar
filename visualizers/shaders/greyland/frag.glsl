@@ -9,6 +9,9 @@
 // Einhorns uHero (Alter, Fußlinie, Bild, Laufzeit; uHeroTex 8x1 à 256), Regenbogenkanone uCannonT, Konfettibombe uBomb
 // (Alter, x, y, Seed; uBitsTex 8x2 à 128), Rückkehr-Welle uReturn (Alter, x, y), alles kurz uRestore. Unter der Decke
 // uBlanket mit Taschenlampe uLamp (x, y, Radius). Graue Gestalten uCre0..3 / uCreP (4x3 à 256).
+// Kontrast: uVivid = Regenbogenland (übersatt, Regenbogenlicht rückt je Beat uStripe, Sonnenstrahlen, Glitzer), Grauland =
+// dunkel, weiß und trüb (Schwarz-Weiß-Kurve, ausgebleichte Lichter, Nebelbänke). uKontra = Gegenschlag im Takt: > 0 ein
+// Schlag Farbe mitten im Grau, < 0 ein Schlag Grauland mitten im Bunten.
 // Je Pixel höchstens drei Zugriffe auf die großen Platten (Szene bilinear, Schlieren-Abtastung einfach, totes Bild bilinear).
 in vec2 vUv;
 out vec4 fragColor;
@@ -19,7 +22,7 @@ uniform sampler2D uAudioTex;
 uniform sampler2D uSceneTex, uDeadTex, uThiefTex, uCreTex, uHeroTex, uBitsTex;
 uniform vec2 uSceneSize, uDeadSize, uThiefSize, uCreSize, uHeroSize, uBitsSize, uCut;
 uniform float uDeadOK, uSeed, uPhase, uPhaseK, uGrey, uTar, uSilence, uGloom, uSuck, uCannonT, uRestore, uBlanket;
-uniform float uBassS, uMidS, uHighS, uEnergy, uLive, uBeatPulse, uFlash;
+uniform float uBassS, uMidS, uHighS, uEnergy, uLive, uBeatPulse, uFlash, uVivid, uKontra, uStripe;
 uniform vec4 uDead0, uDead1, uFunnel, uThief, uThiefP, uHero, uBomb, uReturn;
 uniform vec3 uLamp, uHeart;
 uniform vec4 uCre0, uCre1, uCre2, uCre3, uCreP0, uCreP1, uCreP2, uCreP3;
@@ -216,7 +219,9 @@ void main() {
         heartDot = smoothstep(hr, hr * 0.55, hd) * uSilence;
         R = max(R, heartDot);
     }
-    R = clamp(R, 0.0, 1.0);
+    float kp = smoothstep(0.0, 0.3, max(uKontra, 0.0));                       // Gegenschlag: Farbe blitzt im Grau auf
+    float kn = smoothstep(0.0, 0.3, max(-uKontra, 0.0));                      // Gegenschlag: Grauland zuckt durchs Bunte
+    R = clamp(max(R, kp), 0.0, 1.0);
 
     // ================= Farbe stirbt nach Farbton =================
     vec3 hsv = rgb2hsv(a);
@@ -228,6 +233,25 @@ void main() {
     keep *= 1.0 - 0.18 * uSuck * (1.0 - R);                                   // der Sauger bleicht alles etwas aus
     vec3 col = desat(a, keep);
     col += a * dying * flick * 0.18 * hsv.y * (1.0 - R);                      // die sterbende Farbe glüht noch einmal auf
+    float satw = smoothstep(0.08, 0.3, hsv.y);
+
+    // ================= Regenbogenland: knallbunt, wo die Farbe lebt =================
+    float V = clamp(max(uVivid * (1.0 - dEff), R), 0.0, 1.0) * (1.0 - kn);
+    if (V > 0.01) {
+        col = max(mix(vec3(luma(col)), col, 1.0 + 0.45 * V), 0.0);            // übersatt
+        col *= 1.0 + V * (0.06 + 0.1 * uBeatPulse);
+        float bk = fract((uv.x * aspect * 0.55 + uv.y * 0.45) * 1.1 - t * 0.05 - uStripe / 7.0);
+        col += band7(bk) * V * (0.05 + 0.06 * uBassS + 0.07 * uBeatPulse) * smoothstep(0.1, 0.8, uv.y);   // Regenbogenlicht
+        vec2 sd = (uv - vec2(0.5, 1.15)) * vec2(aspect, 1.0);
+        float ray = sq(noise(vec2(atan(sd.x, -sd.y) * 9.0 + t * 0.05, 1.0 + uSeed)));
+        col += vec3(1.0, 0.95, 0.8) * ray * V * 0.12 * (0.6 + 0.4 * uMidS) * smoothstep(1.5, 0.3, length(sd));
+        vec2 gg = uv * vec2(aspect, 1.0) * 46.0;
+        vec2 gi = floor(gg);
+        float gh = hash12(gi + floor(t * 3.0) * 0.37);
+        vec2 gc = fract(gg) - 0.5 - (vec2(hash12(gi + 5.0), hash12(gi + 11.0)) - 0.5) * 0.6;
+        float tw = step(0.982 - 0.04 * uHighS, gh) * smoothstep(0.2, 0.02, length(gc));
+        col += vec3(1.0, 0.95, 1.0) * tw * V * (0.25 + 0.9 * uHighS);        // Glitzer mit den Höhen
+    }
 
     // ---- Schlieren: Ströme zum Trichter (uSuck) oder die sterbende Farbe läuft nach unten aus
     float anyDying = max(max(max(4.0 * uDead0.x * (1.0 - uDead0.x), 4.0 * uDead0.y * (1.0 - uDead0.y)),
@@ -279,10 +303,20 @@ void main() {
         float rimG = smoothstep(thr - 0.09, thr - 0.03, uGrey * 1.05) * (1.0 - g);
         g *= 1.0 - R;
         if (g > 0.003) {
-            vec3 dc = uDeadOK > 0.5 ? sceneD(uv) : vec3(luma(a)) * vec3(0.5, 0.52, 0.57) + vec3(0.03, 0.03, 0.04);
+            vec3 dc = uDeadOK > 0.5 ? sceneD(uv) : vec3(luma(a)) * vec3(0.78, 0.8, 0.84) + vec3(0.02);
             col = mix(col, dc, g);
         }
         col = mix(col, vec3(0.78, 0.78, 0.8), rimG * 0.45 * (1.0 - R));       // Aschesaum an der Grenze
+    }
+    // ================= Grauland: dunkel und weiß (Schwarz-Weiß-Kurve, Lichter bleichen aus) =================
+    float Mfog = max(g, kn * (1.0 - R));
+    float M = max(Mfog, 0.65 * dEff * satw * (1.0 - R));                      // schon tote Farben fallen ins Dunkle
+    if (M > 0.003) {
+        float l = luma(col);
+        float dk = l * l * 0.6 + l * 0.12;
+        float wh = smoothstep(0.42, 0.72, l);
+        vec3 bw = mix(vec3(dk) * vec3(0.9, 0.96, 1.08), vec3(0.93, 0.94, 0.97), wh * 0.92);
+        col = mix(col, bw, M);
     }
     // nasse Farbe der Kleckse, Eimer im Flug
     col = mix(col, paintCol, paintA);
@@ -321,6 +355,14 @@ void main() {
             col = mix(col, sc, s.a * vis);
             col += vec3(0.5, 0.5, 0.55) * s.a * (1.0 - vis) * (1.0 - uThiefP.x) * 0.25;
         }
+    }
+
+    // ================= Grauland: trüb, Nebelbänke ziehen durchs Bild =================
+    if (Mfog > 0.003) {
+        vec2 fp = vec2(uv.x * aspect * 1.5 + t * 0.03, uv.y * 2.6 - t * 0.01);
+        float f = fbm(fp + uSeed) * 0.8 + 0.2 * noise(fp * 3.1 - t * 0.04);
+        float fog = smoothstep(0.38, 0.78, f + (0.5 - uv.y) * 0.45 + 0.06 * uBassS);
+        col = mix(col, vec3(0.78, 0.8, 0.84) * (0.85 + 0.15 * f), fog * 0.62 * Mfog);
     }
 
     // ================= Teer tropft von oben =================
@@ -365,7 +407,7 @@ void main() {
             float h = hash12(id + float(L) * 17.0);
             vec2 c = fract(p) - 0.5 - (vec2(hash12(id + 3.0), hash12(id + 9.0)) - 0.5) * 0.6;
             float fl = smoothstep(0.09 + 0.05 * h, 0.02, length(c)) * step(0.55, h);
-            col = mix(col, vec3(0.62, 0.62, 0.66) * (0.7 + 0.3 * h), fl * uGrey * 0.5 * (1.0 - 0.7 * R));
+            col = mix(col, vec3(0.92, 0.92, 0.96) * (0.75 + 0.25 * h), fl * uGrey * 0.7 * (1.0 - 0.7 * R));
         }
     }
 
@@ -429,7 +471,7 @@ void main() {
     }
     // Trauerflor: je grauer die Welt, desto enger die Vignette; der Bass ist der Herzschlag
     float rr = length((vUv - 0.5) * vec2(1.0, 1.15));
-    float gloom = uGloom * (1.0 - 0.8 * uRestore) * (1.0 - retIn);
+    float gloom = max(uGloom * (1.0 - 0.8 * uRestore) * (1.0 - retIn) * (1.0 - kp), kn);
     col *= 1.0 - smoothstep(0.62 - 0.22 * gloom - 0.05 * uBassS * gloom, 0.95, rr) * (0.25 + 0.5 * gloom);
     col = mix(col, col * vec3(0.93, 0.96, 1.04), 0.6 * gloom);
 
