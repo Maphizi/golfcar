@@ -709,12 +709,11 @@ Weiß, `costumes` Teile auf Weiß mit Kerze/Schnee, öffnet auch das Loch im Hei
 Szenen, `badge` scharfes Abzeichen vor unscharfem Zimmer, `black` Rechteck schwärzen = zwei verwachsene Objekte trennen,
 `stack`, `driver`) und `scripts/sheet_clean.py pick EIN AUS SPALTEN REIHEN LISTE [MINFLÄCHE NAH KERN c|b]` (alle Objekte
 suchen, in Lesereihenfolge nummerieren und die aus LISTE in ein sauberes Raster setzen; LISTE folgt den Namenstabellen der
-Szenen, z. B. `bowle.NAMES`, `santa.COSTUME_NAMES`, doppelte Nummern erlaubt). Offen (Nachbestellung, `docs/xmas_plan.md`
-"Runde 1b"): `taxi_driver` (der Bot hatte Fahrer und Figuren des Regenbogenlands kopiert; vorläufig sitzt der Weihnachtsmann
-aus dem Kopfbogen auf dem Schein, `themes.toml` `eyes` ist darauf gemessen; die Taxi-Figuren kommen aus Gebäck + Schätzen),
-`bowle_scene` von oben (der Kessel ist von der Seite gemalt, die Öffnung liegt als geneigte Ellipse `squash` 0.56 über dem Rand;
-mit dem neuen Bild `center`/`radius`/`squash` neu messen), `hero_sleigh` auf Schwarz (jetzt nach Farbe aus Szenenbildern
-gelöst), die Crew-Kostüme der Runde 2. Kaminzimmer: wer vor dem Fenster sitzt, bekommt das Raumlicht (`crewCov` im Shader,
+Szenen, z. B. `bowle.NAMES`, `santa.COSTUME_NAMES`, doppelte Nummern erlaubt). Nachlieferung (Runde 1b + 2, 04.12.
+nachts, eingebaut): `taxi_driver` (echtes Fahrerbild, `themes.toml` `eyes` daran gemessen; die Taxi-Figuren kommen weiter aus
+Gebäck + Schätzen), `bowle_scene` von oben (`center`/`radius`/`squash` 0.935/`rim`/`depth`/`glut`/`tong` neu gemessen),
+`hero_sleigh` 2x4 auf Schwarz (`xmas_clean.py hero` legt die acht Phasen dann nur in eine Reihe) und die fünf Crew-Kostüme.
+Kaminzimmer: wer vor dem Fenster sitzt, bekommt das Raumlicht (`crewCov` im Shader,
 sonst lief die Fensterkante quer durch die Figuren).
 Alle sechs Modi: `[scenes.<modus>]` in `visualizer.toml`, WLED `<modus>` + Ereignisse in `wled.toml`, Labels `modes.toml`,
 Aktionen `launcher/actions.py`. Hupe/Effekte `xmas_*` in `sfx_build.py` (`xmas()`, `xmas_attract()`: Schlittenschellen `_jingle`,
@@ -722,9 +721,15 @@ Glockenspiel `_glock` mit dem Anfang von Jingle Bells, Schneeglitzer, Peitsche, 
 `sfx_fetch.py`).
 Crew: `crewlib.load("xmas")` (`visualizers/engine/crew.py`, `lru_cache` je Variante) nimmt die Köpfe des Regenbogenlands und als
 Figuren `assets/xmas/crew_body.png` (Weihnachtskostüme: 1 Rentier, 2 Elf, 3 Lebkuchenmann, 4 Schneemann, 5 Nussknacker; gleiche
-vier Posen, Spalte 2 sitzt mit Tasse, Spalte 3 fährt von hinten gesehen Rodel), gebaut von `scripts/crew_assets.py --bodies
-assets/xmas/raw assets/xmas/crew_body.png` (aus `xmas_assets.sh`; Rohbilder `assets/xmas/raw/crew_<n>_body.png`, Vorlage für den
-Bot sind die vorhandenen Kopfbilder, keine Fotos nötig). Fehlt der Bogen, kommen die Figuren im Einhorn-Strampler (`crew.costume`
+vier Posen, Spalte 2 sitzt mit Tasse, Spalte 3 fährt von hinten gesehen Rodel), Rohbilder `assets/xmas/raw/crew_<n>_body.png`, Vorlage für den
+Bot waren die vorhandenen Kopfbilder, keine Fotos nötig). Die Rohbilder kamen nicht auf Schwarz (Schneeboden, Kerzen, Tannen,
+Lichterketten, beim Rentier ein nachtblaues Feld): `scripts/crew_cutout.py ROH ZIEL [--preview BILD]` stellt die vier Figuren je
+Bild frei (GrabCut aus OpenCV je Feld: Schwarz/Nachtblau sicher Hintergrund, Feldrand und Schnee unten wahrscheinlich, Feldmitte
+sicher Figur; Reste nimmt die Tabelle `HINTS` weg = Rechtecke je Bild und Feld, "b" Hintergrund / "f" Figur, z. B. der schwarze
+Zylinder des Schneemanns; `BOUNDS` = eigenes Feld für Figuren, deren Fuß oder Faust ins Nachbarviertel ragt; `--preview` zeigt
+das Ergebnis mit Zehntel-Raster zum Nachmessen), danach `scripts/crew_assets.py --bodies <tmp>/crew assets/xmas/crew_body.png`
+(beides aus `xmas_assets.sh`). OpenCV (`pip install opencv-python-headless` in die `.venv`) braucht nur das Erzeugen, nicht der
+Pi; ohne OpenCV lässt `xmas_assets.sh` den vorhandenen Bogen stehen. Fehlt der Bogen, kommen die Figuren im Einhorn-Strampler (`crew.costume`
 "" statt "xmas").
 LED: Programm `xmas` (`ledstream._xmas`, alle Szenen außer dem Casino): die Kette ist eine Lichterkette. Grund = zwei Farben der
 Palette im Wechsel als Bänder à `XMAS_BAND` 14 LEDs (`XMAS_PAL`: 0 Rot/Grün, 1 Zuckerstange Rot/Weiß, 2 Gold/Bernstein, 3

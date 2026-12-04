@@ -111,5 +111,15 @@ if [ -n "$(f taxi_driver)" ]; then scale taxi_driver assets/taxi/xmas/driver.png
 elif [ -s "$OUT/santa_scene.png" ] && [ -s "$OUT/santa_main.png" ]; then
   SDL_VIDEODRIVER=dummy $X driver "$OUT/santa_scene.png" "$OUT/santa_main.png" assets/taxi/xmas/driver.png 2>/dev/null | grep -v "^pygame\|^Hello"; fi
 echo "== Die Crew im Weihnachtskostüm (Runde 2) =="
-$PY scripts/crew_assets.py --bodies assets/xmas/raw assets/xmas/crew_body.png 2>/dev/null | grep -v "^pygame\|^Hello"
+# Die Kostümbilder kamen nicht auf Schwarz (Schneeboden, Kerzen, Tannen): scripts/crew_cutout.py stellt sie frei
+# (braucht OpenCV, nur zum Erzeugen). Ohne OpenCV bleibt der vorhandene Bogen.
+if $PY -c "import cv2" 2>/dev/null; then
+  mkdir -p "$TMP/crew"
+  for s in assets/xmas/raw/crew_*_body.png; do
+    [ -s "$s" ] && $PY scripts/crew_cutout.py "$s" "$TMP/crew/$(basename "$s")" | tail -1
+  done
+  $PY scripts/crew_assets.py --bodies "$TMP/crew" assets/xmas/crew_body.png 2>/dev/null | grep -v "^pygame\|^Hello"
+else
+  echo "  ohne OpenCV (pip install opencv-python-headless) bleibt assets/xmas/crew_body.png, wie er ist"
+fi
 ls -la "$OUT" assets/taxi/xmas | grep -v raw

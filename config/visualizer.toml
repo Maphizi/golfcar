@@ -317,14 +317,14 @@ krampus_size = 3.6         # Höhe des Krampus am Bahnrand in Welteinheiten (Kam
 shader = "bowle"
 controller = "bowle"       # Feuerzangenbowle (Weihnachts-Taste 3)
 render_scale = 0.6
-# Das Bild des Bots zeigt den Kessel von der Seite (Rand x 0.38..0.63, oben y 0.55): die Öffnung wird als geneigte
-# Ellipse darübergelegt. Kommt das Bild von oben (Nachbestellung), center/radius/squash neu messen.
-center = [0.505, 0.43]     # Mitte des Kessels im Bild (x, y von unten)
-radius = 0.235             # Innenrand des Kessels, waagerecht, in Bildhöhen
-squash = 0.56              # Höhe/Breite der Kessel-Ellipse
-rim = 0.115                # Breite des Kupferrands in Kesselradien
-depth = 0.3                # wie weit ein leerer Kessel die Oberfläche nach unten rückt
-tong = [0.4, 0.4]          # Feuerzange: Höhe im Kessel, halbe Zuckerhutlänge
+# Am Bild des Bots eingemessen (04.12., Nachlieferung: Kessel von oben, Innenrand x 0.354..0.647, y 0.27..0.76).
+center = [0.5, 0.518]      # Mitte des Kessels im Bild (x, y von unten)
+radius = 0.262             # Innenrand des Kessels, waagerecht, in Bildhöhen
+squash = 0.935             # Höhe/Breite der Kessel-Ellipse (fast von oben)
+rim = 0.25                 # Breite des Kupferrands in Kesselradien
+depth = 0.06               # wie weit ein leerer Kessel die Oberfläche nach unten rückt
+glut = [0.5, 0.16, 0.3, 0.07]   # Glut unter dem Kessel: x, y, Radius x, Radius y
+tong = [0.1, 0.4]          # Feuerzange: Höhe im Kessel, halbe Zuckerhutlänge
 auto_throw = [8, 20]       # s zwischen Würfen von selbst (Energie > 0.3)
 auto_spice = [60, 120]     # Gewürzregen von selbst (Energie > 0.5)
 auto_eject = [150, 280]    # Überkochen von selbst (sonst wenn der Kessel voll ist)

@@ -127,8 +127,8 @@ title = "WEIHNACHTEN"
 tagline = "SCHNEE, GLÜHWEIN UND EIN FAHRER MIT GEWEIH"
 dir = "xmas"
 driver_title = "SCHLITTEN-PILOT"
-eyes = [[0.415, 0.487], [0.588, 0.487]]   # vorläufiges Fahrerbild (Weihnachtsmann aus dem Kopfbogen); mit dem echten neu messen
-eye_r = 0.03
+eyes = [[0.433, 0.566], [0.586, 0.566]]   # am Fahrerbild des Bots gemessen (04.12.)
+eye_r = 0.024
 missions = [
   "GESCHENKE AUSLIEFERN, SCHORNSTEIN 7 KLEMMT", "RENTIER NUMMER 3 WILL NICHT RÜCKWÄRTS",
   "DER KRAMPUS WURDE AM LOCH 7 GESEHEN", "PLÄTZCHEN ZÄHLEN, KEINS ESSEN. KEINS.",

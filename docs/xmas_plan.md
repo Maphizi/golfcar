@@ -375,6 +375,11 @@ Vor dem Committen `git pull --no-rebase origin claude/new-session-3cbx1m`, dann 
 
 ## Runde 1b: Nachbestellung (04.12., nach der Durchsicht der 35 Bilder)
 
+**Stand 04.12. nachts: geliefert und eingebaut.** `taxi_driver`, `bowle_scene` (von oben), `hero_sleigh` (2x4 auf Schwarz) und
+`crew_1..5_body` sind da. Die Kostümbilder kamen mit Schneeboden, Kerzen und Tannen statt auf Schwarz;
+`scripts/crew_cutout.py` stellt sie frei (Regeln je Bild in `HINTS`/`BOUNDS`). Der Rest dieses Abschnitts ist der Auftrag, wie
+er an den Bot ging.
+
 Was der Bot geliefert hat, ist eingebaut (`scripts/xmas_assets.sh`). Vier Dinge fehlen oder passen nicht:
 
 | Bild | Befund | Zwischenlösung im Repo |

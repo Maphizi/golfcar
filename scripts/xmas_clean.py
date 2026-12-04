@@ -324,7 +324,8 @@ def things(src: str, dst: str) -> None:
 
 
 def hero(src: str, dst: str, cols: int = 2, rows: int = 4) -> None:
-    """Der Schlitten kam nicht als Figurenbogen, sondern als acht kleine Szenen (Dorf im Schnee). Gespann = die warmen
+    """Der Schlitten kam zuerst nicht als Figurenbogen, sondern als acht kleine Szenen (Dorf im Schnee); die
+    Nachlieferung steht auf Schwarz (2x4) und wird nur umgelegt. Für die Szenen: Gespann = die warmen
     Farbflächen (Fell braun, Schlitten und Mantel rot, Gold) plus der grüne Sack; die drei Rentiere und der Schlitten
     sind die vier größten Flächen. Fenster der Häuser dahinter (blassgelb) zählen außerhalb des Schlittens nicht; am
     Schlitten kommt das Weiße (Bart, Pelz) dazu, das von den Farbflächen umschlossen wird."""
@@ -336,6 +337,16 @@ def hero(src: str, dst: str, cols: int = 2, rows: int = 4) -> None:
     ch, cw, m = H // rows, W // cols, 3
     out = np.zeros((ch, cw * cols * rows, 3), dtype=np.uint8)
     k = 0
+    if (lum < 12).mean() > 0.5:                      # Nachlieferung: Gespanne schon auf Schwarz, nur in eine Reihe legen
+        for row in range(rows):
+            for c in range(cols):
+                cell = a[row * ch:(row + 1) * ch, c * cw:(c + 1) * cw].copy()
+                cell[cell.max(axis=2) < 12] = 0
+                out[:, k * cw:(k + 1) * cw] = cell
+                k += 1
+        _save(dst, out)
+        print(f"Schlitten {dst}: {k} Phasen (auf Schwarz) in einer Reihe à {cw}x{ch}")
+        return
     for row in range(rows):
         for c in range(cols):
             s = (slice(row * ch + m, (row + 1) * ch - m), slice(c * cw + m, (c + 1) * cw - m))
